@@ -1,0 +1,13 @@
+[package]
+name = "jack-rabbit-core"
+description = "jack-rabbit の wasm 側の処理"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen.workspace = true

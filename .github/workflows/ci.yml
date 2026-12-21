@@ -42,13 +42,14 @@ jobs:
         env:
           VITE_COMMIT: ${{ steps.hash.outputs.sha_short }}
       - name: Set CNAME
+        if: ${{ github.repository == 'syusui-s/rabbit' }}
         run: |
           echo "rabbit.syusui.net" >> ./dist/CNAME
       - name: Check license
         run: npm run checkLicense
       - name: Deploy
         uses: peaceiris/actions-gh-pages@4f9cc6602d3f66b9c108549d475ec49e8ef4d45e # v4
-        if: ${{ github.ref == 'refs/heads/main' }}
+        if: ${{ github.repository == 'syusui-s/rabbit' && github.ref == 'refs/heads/main' }}
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist

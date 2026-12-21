@@ -1,0 +1,6 @@
+# 改行コードを LF にそろえる。
+# Windows の autocrlf で CRLF になると、Prettier の検査（npm run lint）が全ファイルで失敗する。
+* text=auto eol=lf
+
+*.png binary
+*.wasm binary

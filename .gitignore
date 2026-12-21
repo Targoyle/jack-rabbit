@@ -6,3 +6,18 @@ dist
 *.lcov
 
 public/packageInfo.json
+
+# --- jack-rabbit（ここから下はフォークで足した行） ---
+.env
+# Rust: ビルド生成物と、プロジェクト内に入れたツール
+.build/
+.tools/
+public/wasm/
+# Python (uv)
+.venv/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# 手元だけのファイル
+*.local.*

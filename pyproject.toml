@@ -1,0 +1,28 @@
+[project]
+name = "jack-rabbit-tools"
+version = "0.0.0"
+description = "jack-rabbit の開発用ツール。計測結果の集計などに使い、配布物には含めない。"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv]
+# パッケージとしては配布しない。tools/ のスクリプトを uv run で実行するだけ。
+package = false
+# キャッシュをプロジェクト内に置く（既定は %LOCALAPPDATA%\uv\cache）。
+cache-dir = ".uv-cache"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

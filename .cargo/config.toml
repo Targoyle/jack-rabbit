@@ -1,0 +1,5 @@
+[build]
+# 上流の scripts/checkSecrets.mjs は、名前が「.」で始まらないフォルダをすべて走査する。
+# 既定の target/ に置くと commit のたびにビルド生成物まで走査されるので、「.」で始まる場所に置く。
+# wasm の階層ビルドは scripts/buildWasm.mjs が .build/cargo/tiers/<階層> を使う。
+target-dir = ".build/cargo/host"

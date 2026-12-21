@@ -1,3 +1,8 @@
+> **jack-rabbit** は [Rabbit](https://github.com/syusui-s/rabbit) の非公式のフォークです。
+> 上流の commit `e51b86c` から 2026-12-21 に分岐し、改変を加えています。
+> 上流の作者や rabbit.syusui.net とは関係がありません。
+> 開発に関する情報は [AGENTS.md](./AGENTS.md) と [HANDOFF.md](./HANDOFF.md) にあります。
+
 # Rabbit 🐰
 
 A nostr client like TweetDeck made with SolidJS.
