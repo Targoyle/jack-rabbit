@@ -56,18 +56,18 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 
 ## 地図
 
-| 場所              | 中身                                                                                |
-| ----------------- | ----------------------------------------------------------------------------------- |
-| `src/`            | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面           |
-| `src/wasm/`       | フォークで足した、wasm の読み込みと機能検出                                         |
-| `src/fork/`       | フォークで足した、名前やソースのリンクなどの情報                                    |
-| `src/nostr/pool/` | フォークで足した、リレーへの接続の管理（WebSocket を残さない、再接続と購読の再開）  |
-| `crates/core/`    | wasm にする Rust のクレート（`jack-rabbit-core`）                                   |
-| `scripts/`        | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs` と `buildSite.mjs` |
-| `tools/`          | 開発用の Python スクリプト（uv）                                                    |
-| `public/wasm/`    | wasm の生成物（git 管理外）                                                         |
-| `docs/`           | 手順と参照情報（下の索引）                                                          |
-| `HANDOFF.md`      | 今の状態と次の一手                                                                  |
+| 場所              | 中身                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `src/`            | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面                                          |
+| `src/wasm/`       | フォークで足した、wasm の読み込みと機能検出                                                                        |
+| `src/fork/`       | フォークで足した、名前やソースのリンクなどの情報                                                                   |
+| `src/nostr/pool/` | フォークで足した、リレーへの接続の管理と署名検証の Worker 化                                                       |
+| `crates/core/`    | wasm にする Rust のクレート（`jack-rabbit-core`）                                                                  |
+| `scripts/`        | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs`、`buildSite.mjs`、`rustLicenses.mjs`、計測用 2 本 |
+| `tools/`          | 開発用の Python スクリプト（uv）                                                                                   |
+| `public/wasm/`    | wasm の生成物（git 管理外）                                                                                        |
+| `docs/`           | 手順と参照情報（下の索引）                                                                                         |
+| `HANDOFF.md`      | 今の状態と次の一手                                                                                                 |
 
 ### 索引
 
