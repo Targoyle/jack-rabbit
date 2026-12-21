@@ -47,7 +47,7 @@ Vite も tsc も wasm の有無を知らないので、Rust が無い環境で�
 1. 置き換える JavaScript の実装を特定し、テストがあることを確認する。この実装を正とする。
 2. `crates/core/src/` にスカラー実装を書き、ネイティブのテスト（`cargo test`）を通す。
 3. SIMD の実装は `#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]` で差し替える。
-   どの階層でも同じ結果を返すようにする。見本は `crates/core/src/probe.rs`。
+   どの階層でも同じ結果を返すようにする。見本は `crates/core/src/text_note.rs` の `find_interesting`。
 4. `crates/core/src/lib.rs` で `#[wasm_bindgen]` を付けて公開し、`src/wasm/loader.ts` の `CoreModule` に型を足す。
 5. ビルドしたすべての階層で、JavaScript の実装と結果を突き合わせるテストを書く。見本は `src/wasm/core.test.ts`。
 6. JavaScript の実装との速度の差を計測して記録する。
