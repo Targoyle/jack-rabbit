@@ -11,6 +11,7 @@ import {
 import LazyLoad from '@/components/utils/LazyLoad';
 import SafeLink from '@/components/utils/SafeLink';
 import useConfig from '@/core/useConfig';
+import { renderTweet, twitterWidgetsFailed } from '@/fork/twitterWidgets';
 import { useTranslation } from '@/i18n/useTranslation';
 import { useOgp, isOgpUrl } from '@/utils/ogp';
 import { isTwitterUrl, parseYouTubeVideoUrl } from '@/utils/url';
@@ -38,16 +39,14 @@ const youtubeUrl = (videoId: string): string => {
   return iframeUrl.href;
 };
 
-const hasTwttr = () => window.twttr != null;
-
 const TwitterEmbed: Component<{ url: string }> = (props) => {
   let twitterRef: HTMLQuoteElement | undefined;
 
   const { getColorTheme } = useConfig();
 
   createEffect(() => {
-    if (isTwitterUrl(props.url)) {
-      window.twttr?.widgets?.load(twitterRef);
+    if (isTwitterUrl(props.url) && twitterRef != null) {
+      renderTweet(twitterRef).catch((err) => console.error('failed to render a tweet', err));
     }
   });
 
@@ -149,7 +148,7 @@ const PreviewedLink: Component<PreviewedLinkProps> = (props) => {
     <Switch fallback={<SafeLink class="text-link underline" href={props.url} />}>
       <Match when={config().embedding.twitter && isTwitterUrl(props.url)}>
         <Show
-          when={hasTwttr()}
+          when={!twitterWidgetsFailed()}
           fallback={<SafeLink class="text-link underline" href={props.url} />}
         >
           <ClickToShow url={props.url} initialHidden={props.initialHidden}>
