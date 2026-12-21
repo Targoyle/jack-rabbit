@@ -1,6 +1,7 @@
 import { type Event as NostrEvent, type VerifiedEvent } from 'nostr-tools/pure';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FakeWebSocket } from '@/nostr/pool/fakeWebSocket';
 import { ManagedPool } from '@/nostr/pool/managedPool';
 import { createManagedWebSocket } from '@/nostr/pool/managedWebSocket';
 import { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
@@ -10,57 +11,6 @@ const CONNECTION_TIMEOUT_MS = 4400;
 const BACKOFF_INITIAL_MS = 2000;
 
 const acceptAllEvents = (() => true) as unknown as (event: NostrEvent) => event is VerifiedEvent;
-
-// A WebSocket that only changes state when the test tells it to.
-class FakeWebSocket {
-  static instances: FakeWebSocket[] = [];
-
-  readonly url: string;
-
-  closed = false;
-
-  sent: string[] = [];
-
-  onopen: ((ev: Event) => void) | null = null;
-
-  onerror: ((ev: Event) => void) | null = null;
-
-  onclose: ((ev: Event) => void) | null = null;
-
-  onmessage: ((ev: MessageEvent) => void) | null = null;
-
-  constructor(url: string) {
-    this.url = url;
-    FakeWebSocket.instances.push(this);
-  }
-
-  send(data: string) {
-    this.sent.push(data);
-  }
-
-  close() {
-    if (this.closed) return;
-    this.closed = true;
-    this.onclose?.(new Event('close'));
-  }
-
-  static live(): FakeWebSocket[] {
-    return FakeWebSocket.instances.filter((ws) => !ws.closed);
-  }
-
-  // Test controls, acting as the browser would.
-  open() {
-    this.onopen?.(new Event('open'));
-  }
-
-  fail(message = 'socket failed') {
-    this.onerror?.({ message } as unknown as Event);
-  }
-
-  receive(data: string) {
-    this.onmessage?.({ data } as MessageEvent);
-  }
-}
 
 const createTestPool = (onlineTarget?: EventTarget) => {
   const registry = new RelaySocketRegistry();

@@ -21,13 +21,13 @@ initNostrWasm()
 
 const createPool = () => {
   const registry = new RelaySocketRegistry();
-  const ManagedWebSocket = createManagedWebSocket({
-    registry,
-    onlineTarget: typeof window === 'undefined' ? undefined : window,
-  });
+  const onlineTarget = typeof window === 'undefined' ? undefined : window;
+  // This listens to `online` first, so the pool below retries without the old backoff.
+  const ManagedWebSocket = createManagedWebSocket({ registry, onlineTarget });
   const newPool = new Pool({
     verifyEvent,
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
+    onlineTarget,
   });
   newPool.trackRelays = true;
   return newPool;
