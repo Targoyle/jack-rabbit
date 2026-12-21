@@ -43,18 +43,23 @@ const realVerdictWorker = () => {
 };
 
 const createTestPool = (verification: EventVerification) => {
+  const registry = new RelaySocketRegistry();
   const ManagedWebSocket = createManagedWebSocket({
-    registry: new RelaySocketRegistry(),
+    registry,
     webSocketImplementation: FakeWebSocket as unknown as typeof WebSocket,
     createMessageGate: (deliver) => verification.createGate(deliver),
   });
   return new ManagedPool({
     verifyEvent: verification.verifyEvent,
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
+    registry,
   });
 };
 
-const subscribe = async (pool: ManagedPool) => {
+const subscribe = async (
+  pool: ManagedPool,
+  { maxWait, openAfterMs = 0 }: { maxWait?: number; openAfterMs?: number } = {},
+) => {
   const received: string[] = [];
   const order: string[] = [];
   pool.subscribeMany([RELAY_URL], [{ kinds: [1] }], {
@@ -63,8 +68,14 @@ const subscribe = async (pool: ManagedPool) => {
       order.push(`event:${event.content}`);
     },
     oneose: () => order.push('eose'),
+    maxWait,
   });
   const socket = FakeWebSocket.instances[0];
+  if (openAfterMs > 0) {
+    await new Promise((resolve) => {
+      setTimeout(resolve, openAfterMs);
+    });
+  }
   socket.open();
   await settle();
   const requests = socket.sent
@@ -106,6 +117,27 @@ describe('event verification through the pool', () => {
 
     expect(received).toEqual(['valid', 'also valid']);
     expect(order).toEqual(['event:valid', 'event:also valid', 'eose']);
+    verification.dispose();
+  });
+
+  it('checks events from a socket that opened after the connection timeout', async () => {
+    const verification = new EventVerification({
+      workerClient: new VerifyWorkerClient({
+        createWorker: realVerdictWorker,
+        workerCount: 1,
+        flushDelayMs: 1,
+      }),
+    });
+    const pool = createTestPool(verification);
+    // The connection times out after 80% of maxWait.
+    const { received, send } = await subscribe(pool, { maxWait: 50, openAfterMs: 100 });
+
+    send({ ...signed('bad sig'), sig: '0'.repeat(128) });
+    send(signed('valid'));
+    await settle();
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(received).toEqual(['valid']);
     verification.dispose();
   });
 

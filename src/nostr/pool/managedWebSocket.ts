@@ -1,6 +1,12 @@
 import type { RelaySocketRegistry, TrackedSocket } from '@/nostr/pool/relaySocketRegistry';
 import type { VerifyGate } from '@/nostr/pool/verifyGate';
 
+/**
+ * How long a handshake may take in total. The relay itself waits for 4.4 or
+ * 11 seconds; the rest is spent in the `released` phase.
+ */
+export const HANDSHAKE_LIMIT_MS = 30_000;
+
 export type ManagedWebSocketOptions = {
   registry: RelaySocketRegistry;
   webSocketImplementation?: typeof WebSocket;
@@ -15,12 +21,17 @@ export type ManagedWebSocketOptions = {
   createMessageGate?: (deliver: (event: MessageEvent) => void) => VerifyGate;
 };
 
-type Phase = 'connecting' | 'open' | 'closed' | 'abandoned';
+/** `released`: still in its handshake, but the relay has stopped waiting for it. */
+type Phase = 'connecting' | 'released' | 'open' | 'closed' | 'abandoned';
 
 /**
  * Builds a WebSocket implementation for nostr-tools' pool that keeps at most
  * one live socket per relay URL, closes abandoned sockets, and backs off
  * exponentially after failed connection attempts.
+ *
+ * A handshake slower than the relay's timeout is not thrown away: `release`
+ * lets it finish on its own, and the opened socket then goes to the next
+ * attempt through the registry.
  */
 export const createManagedWebSocket = ({
   registry,
@@ -50,21 +61,27 @@ export const createManagedWebSocket = ({
 
     private readonly gate: VerifyGate | undefined;
 
+    private readonly startedAt = now();
+
+    private limitTimer: ReturnType<typeof setTimeout> | undefined;
+
     constructor(url: string) {
       this.url = url;
       this.gate = createMessageGate?.((ev) => this.onmessage?.(ev));
+      const opened = registry.takeOpened(url, this);
+      if (opened != null) {
+        this.attach(opened);
+        // The relay attaches its handlers right after construction, so open later.
+        Promise.resolve().then(() => this.handleOpen(new Event('open')));
+        return;
+      }
       if (!registry.admit(url, this, now())) {
         // The relay attaches its handlers right after construction, so fail later.
         Promise.resolve().then(() => this.handleBlocked());
         return;
       }
       try {
-        const socket = new webSocketImplementation(url);
-        this.socket = socket;
-        socket.onopen = (ev) => this.handleOpen(ev);
-        socket.onerror = (ev) => this.handleError(ev);
-        socket.onclose = (ev) => this.handleClose(ev);
-        socket.onmessage = (ev) => this.handleMessage(ev);
+        this.attach(new webSocketImplementation(url));
       } catch (err) {
         this.phase = 'closed';
         registry.noteFailed(url, this, now());
@@ -73,7 +90,11 @@ export const createManagedWebSocket = ({
     }
 
     isLive(): boolean {
-      return this.phase === 'connecting' || this.phase === 'open';
+      return this.isConnecting() || this.phase === 'open';
+    }
+
+    isReleased(): boolean {
+      return this.phase === 'released';
     }
 
     send(data: string): void {
@@ -82,19 +103,47 @@ export const createManagedWebSocket = ({
 
     close(): void {
       if (!this.isLive()) return;
-      this.gate?.close();
-      const connecting = this.phase === 'connecting';
-      this.phase = 'closed';
-      if (connecting) registry.noteFailed(this.url, this, now());
-      else registry.noteClosed(this.url, this);
+      this.finish();
       this.socket?.close();
     }
 
     abandon(): void {
       if (!this.isLive()) return;
+      clearTimeout(this.limitTimer);
       this.gate?.close();
       this.phase = 'abandoned';
       this.socket?.close();
+    }
+
+    release(): void {
+      if (this.phase !== 'connecting') return;
+      this.phase = 'released';
+      const remaining = this.startedAt + HANDSHAKE_LIMIT_MS - now();
+      if (remaining <= 0) this.close();
+      else this.limitTimer = setTimeout(() => this.close(), remaining);
+    }
+
+    private isConnecting(): boolean {
+      return this.phase === 'connecting' || this.phase === 'released';
+    }
+
+    private attach(socket: WebSocket): void {
+      this.socket = socket;
+      socket.onopen = (ev) => this.handleOpen(ev);
+      socket.onerror = (ev) => this.handleError(ev);
+      socket.onclose = (ev) => this.handleClose(ev);
+      socket.onmessage = (ev) => this.handleMessage(ev);
+    }
+
+    /** Leaves the live phases and tells the registry how it ended. */
+    private finish(): void {
+      clearTimeout(this.limitTimer);
+      // Flush messages that were ready, in order, first.
+      this.gate?.close();
+      const connecting = this.isConnecting();
+      this.phase = 'closed';
+      if (connecting) registry.noteFailed(this.url, this, now());
+      else registry.noteClosed(this.url, this);
     }
 
     private handleBlocked(): void {
@@ -105,6 +154,10 @@ export const createManagedWebSocket = ({
     }
 
     private handleOpen(ev: Event): void {
+      if (this.phase === 'released') {
+        this.handleLateOpen();
+        return;
+      }
       if (this.phase !== 'connecting') {
         this.socket?.close();
         return;
@@ -114,26 +167,28 @@ export const createManagedWebSocket = ({
       this.onopen?.(ev);
     }
 
-    private handleError(ev: Event): void {
-      if (this.phase === 'closed' || this.phase === 'abandoned') return;
+    /** The relay has given up on this object, so the socket goes to a new one. */
+    private handleLateOpen(): void {
+      clearTimeout(this.limitTimer);
       this.gate?.close();
-      const connecting = this.phase === 'connecting';
-      this.phase = 'closed';
-      if (connecting) registry.noteFailed(this.url, this, now());
-      else registry.noteClosed(this.url, this);
+      this.phase = 'abandoned';
+      const { socket } = this;
+      if (socket != null && !registry.handOver(this.url, socket)) socket.close();
+    }
+
+    private handleError(ev: Event): void {
+      if (!this.isLive()) return;
+      const released = this.isReleased();
+      this.finish();
       this.socket?.close();
-      this.onerror?.(ev);
+      if (!released) this.onerror?.(ev);
     }
 
     private handleClose(ev: Event): void {
-      if (this.phase === 'closed' || this.phase === 'abandoned') return;
-      // Flush messages that were ready before the close, in order, first.
-      this.gate?.close();
-      const connecting = this.phase === 'connecting';
-      this.phase = 'closed';
-      if (connecting) registry.noteFailed(this.url, this, now());
-      else registry.noteClosed(this.url, this);
-      this.onclose?.(ev);
+      if (!this.isLive()) return;
+      const released = this.isReleased();
+      this.finish();
+      if (!released) this.onclose?.(ev);
     }
 
     private handleMessage(ev: MessageEvent): void {

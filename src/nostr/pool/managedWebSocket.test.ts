@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeWebSocket } from '@/nostr/pool/fakeWebSocket';
 import { ManagedPool } from '@/nostr/pool/managedPool';
-import { createManagedWebSocket } from '@/nostr/pool/managedWebSocket';
+import { createManagedWebSocket, HANDSHAKE_LIMIT_MS } from '@/nostr/pool/managedWebSocket';
 import { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
 
 const RELAY_URL = 'wss://relay.example/';
@@ -22,8 +22,16 @@ const createTestPool = (onlineTarget?: EventTarget) => {
   const pool = new ManagedPool({
     verifyEvent: acceptAllEvents,
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
+    registry,
   });
   return { pool, registry };
+};
+
+/** An attempt on a relay that never answers, until its socket is closed. */
+const runUnansweredAttempt = async (pool: ManagedPool) => {
+  const attempt = pool.ensureRelay(RELAY_URL).catch(() => undefined);
+  await vi.advanceTimersByTimeAsync(HANDSHAKE_LIMIT_MS);
+  await attempt;
 };
 
 const flushMicrotasks = async () => {
@@ -43,13 +51,11 @@ describe('managed WebSocket', () => {
 
   // Regression test for the reproduction: repeated timeouts used to leave one
   // unclosed socket per attempt.
-  it('closes every socket whose connection attempt timed out', async () => {
+  it('closes every socket whose handshake never finishes', async () => {
     const { pool } = createTestPool();
 
     for (let i = 0; i < 3; i += 1) {
-      const attempt = pool.ensureRelay(RELAY_URL).catch(() => undefined);
-      await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
-      await attempt;
+      await runUnansweredAttempt(pool);
       expect(FakeWebSocket.live()).toHaveLength(0);
       // Let the backoff expire before the next attempt.
       await vi.advanceTimersByTimeAsync(60_000);
@@ -59,23 +65,125 @@ describe('managed WebSocket', () => {
     expect(FakeWebSocket.instances.every((ws) => ws.closed)).toBe(true);
   });
 
-  it('ignores late events from an abandoned socket', async () => {
+  it('ignores late events from a socket it has closed', async () => {
     const { pool } = createTestPool();
+    await runUnansweredAttempt(pool);
 
+    FakeWebSocket.instances[0].open();
+    await flushMicrotasks();
+
+    expect([...pool.listConnectionStatus().values()]).toEqual([false]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it('connects through a handshake that outlasts the connection timeout', async () => {
+    const { pool, registry } = createTestPool();
+    const attempt = pool.ensureRelay(RELAY_URL);
+    const rejected = expect(attempt).rejects.toBe('connection timed out');
+    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
+    await rejected;
+    expect(FakeWebSocket.live()).toHaveLength(1);
+    expect([...pool.listConnectionStatus().values()]).toEqual([false]);
+
+    const [socket] = FakeWebSocket.instances;
+    socket.open();
+    await flushMicrotasks();
+
+    expect([...pool.listConnectionStatus().values()]).toEqual([true]);
+    expect(registry.failureCount(RELAY_URL)).toBe(0);
+    const relay = await pool.ensureRelay(RELAY_URL);
+    relay.subscribe([{ kinds: [1] }], {});
+    await flushMicrotasks();
+    expect(socket.sent.at(-1)).toContain('"REQ"');
+
+    // The timers of the timed-out attempt must not touch the connection.
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(relay.connected).toBe(true);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(socket.closed).toBe(false);
+  });
+
+  it('fails fast while a slow handshake is pending, and still connects afterwards', async () => {
+    const { pool } = createTestPool();
     const first = pool.ensureRelay(RELAY_URL).catch(() => undefined);
     await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
     await first;
 
-    // Retrying inside the backoff window creates no real socket.
-    const second = pool.ensureRelay(RELAY_URL).catch(() => undefined);
-    await flushMicrotasks();
-    await second;
+    await expect(pool.ensureRelay(RELAY_URL)).rejects.toThrow('websocket error');
+    await expect(pool.ensureRelay(RELAY_URL)).rejects.toThrow('websocket error');
     expect(FakeWebSocket.instances).toHaveLength(1);
 
-    // The abandoned socket opens late: the relay must not become connected,
-    // and the timeout of the newer attempt must stay armed.
     FakeWebSocket.instances[0].open();
+    await flushMicrotasks();
+    expect([...pool.listConnectionStatus().values()]).toEqual([true]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it('backs off when a pending handshake fails after the connection timeout', async () => {
+    const { pool, registry } = createTestPool();
+    const first = pool.ensureRelay(RELAY_URL).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
+    await first;
+    expect(registry.failureCount(RELAY_URL)).toBe(0);
+
+    FakeWebSocket.instances[0].fail();
+    expect(FakeWebSocket.live()).toHaveLength(0);
+    expect(registry.failureCount(RELAY_URL)).toBe(1);
+    expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(BACKOFF_INITIAL_MS);
+
+    // The handshake limit of the failed socket must not count a second failure.
+    await vi.advanceTimersByTimeAsync(HANDSHAKE_LIMIT_MS);
+    expect(registry.failureCount(RELAY_URL)).toBe(1);
+  });
+
+  it('closes a pending handshake when the caller closes the relay', async () => {
+    const { pool } = createTestPool();
+    const first = pool.ensureRelay(RELAY_URL).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
+    await first;
+
+    pool.close([RELAY_URL]);
+    expect(FakeWebSocket.live()).toHaveLength(0);
+
+    FakeWebSocket.instances[0].open();
+    await flushMicrotasks();
     expect([...pool.listConnectionStatus().values()]).toEqual([false]);
+  });
+
+  it('closes a socket that opens late when no pool takes it', async () => {
+    const registry = new RelaySocketRegistry();
+    const ManagedWebSocket = createManagedWebSocket({
+      registry,
+      webSocketImplementation: FakeWebSocket as unknown as typeof WebSocket,
+    });
+    const managed = new ManagedWebSocket(RELAY_URL);
+    managed.onopen = vi.fn();
+    managed.release();
+
+    FakeWebSocket.instances[0].open();
+    await flushMicrotasks();
+
+    expect(managed.onopen).not.toHaveBeenCalled();
+    expect(managed.isLive()).toBe(false);
+    expect(FakeWebSocket.live()).toHaveLength(0);
+  });
+
+  it('replaces a pending handshake when the browser comes back online', async () => {
+    const onlineTarget = new EventTarget();
+    const { pool } = createTestPool(onlineTarget);
+    const first = pool.ensureRelay(RELAY_URL).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
+    await first;
+
+    // Its handshake was started on the previous network and may never finish.
+    onlineTarget.dispatchEvent(new Event('online'));
+    expect(FakeWebSocket.live()).toHaveLength(0);
+
+    const retry = pool.ensureRelay(RELAY_URL);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    FakeWebSocket.instances[1].open();
+    await retry;
+    expect([...pool.listConnectionStatus().values()]).toEqual([true]);
   });
 
   it('keeps at most one live socket per relay URL', async () => {
@@ -96,10 +204,7 @@ describe('managed WebSocket', () => {
 
   it('does not create a socket while backing off', async () => {
     const { pool, registry } = createTestPool();
-
-    const first = pool.ensureRelay(RELAY_URL).catch(() => undefined);
-    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
-    await first;
+    await runUnansweredAttempt(pool);
     expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(BACKOFF_INITIAL_MS);
 
     const blocked = pool.ensureRelay(RELAY_URL).catch(() => undefined);
@@ -111,19 +216,14 @@ describe('managed WebSocket', () => {
 
   it('doubles the backoff after each failed attempt', async () => {
     const { pool, registry } = createTestPool();
-    const failAttempt = async () => {
-      const attempt = pool.ensureRelay(RELAY_URL).catch(() => undefined);
-      await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
-      await attempt;
-    };
 
-    await failAttempt();
+    await runUnansweredAttempt(pool);
     expect(registry.failureCount(RELAY_URL)).toBe(1);
     expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(2000);
 
     // Wait out the first backoff, then fail again.
     await vi.advanceTimersByTimeAsync(2000);
-    await failAttempt();
+    await runUnansweredAttempt(pool);
     expect(registry.failureCount(RELAY_URL)).toBe(2);
     expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(4000);
   });
@@ -131,10 +231,7 @@ describe('managed WebSocket', () => {
   it('clears the backoff when the browser comes back online', async () => {
     const onlineTarget = new EventTarget();
     const { pool, registry } = createTestPool(onlineTarget);
-
-    const first = pool.ensureRelay(RELAY_URL).catch(() => undefined);
-    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
-    await first;
+    await runUnansweredAttempt(pool);
     expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(BACKOFF_INITIAL_MS);
 
     onlineTarget.dispatchEvent(new Event('online'));
@@ -166,9 +263,7 @@ describe('managed WebSocket', () => {
   it('resets the backoff after a successful open', async () => {
     const { pool, registry } = createTestPool();
 
-    const failed = pool.ensureRelay(RELAY_URL).catch(() => undefined);
-    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
-    await failed;
+    await runUnansweredAttempt(pool);
     expect(registry.failureCount(RELAY_URL)).toBe(1);
 
     await vi.advanceTimersByTimeAsync(BACKOFF_INITIAL_MS);

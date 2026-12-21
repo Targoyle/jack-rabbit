@@ -43,6 +43,7 @@ const createPool = () => {
   const newPool = new Pool({
     verifyEvent: verification.verifyEvent,
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
+    registry,
     onlineTarget,
   });
   newPool.trackRelays = true;

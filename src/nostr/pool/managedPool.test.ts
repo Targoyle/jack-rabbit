@@ -15,14 +15,16 @@ const FILTERS = [{ kinds: [1], limit: 25 }];
 const acceptAllEvents = (() => true) as unknown as (event: NostrEvent) => event is VerifiedEvent;
 
 const createTestPool = (onlineTarget?: EventTarget) => {
+  const registry = new RelaySocketRegistry();
   const ManagedWebSocket = createManagedWebSocket({
-    registry: new RelaySocketRegistry(),
+    registry,
     webSocketImplementation: FakeWebSocket as unknown as typeof WebSocket,
     onlineTarget,
   });
   return new ManagedPool({
     verifyEvent: acceptAllEvents,
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
+    registry,
     onlineTarget,
   });
 };
@@ -182,6 +184,27 @@ describe('subscriptions across disconnections', () => {
     await settle();
 
     expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(requests(latest(RELAY_A))).toHaveLength(1);
+  });
+
+  it('subscribes as soon as a handshake slower than the timeout finishes', async () => {
+    const pool = createTestPool();
+    const received: string[] = [];
+    pool.subscribeMany([RELAY_A], FILTERS, { onevent: (event) => received.push(event.content) });
+
+    // The reconnector has already tried again, in vain, by the time it opens.
+    await advance(CONNECTION_TIMEOUT_MS + FIRST_RECONNECT_MS + 1_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    latest(RELAY_A).open();
+    await settle();
+
+    expect(requests(latest(RELAY_A)).map(([, , ...filters]) => filters)).toEqual([FILTERS]);
+    sendToAll(latest(RELAY_A), noteEvent('1'));
+    await settle();
+    expect(received).toEqual(['1']);
+
+    await advance(120_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
     expect(requests(latest(RELAY_A))).toHaveLength(1);
   });
 

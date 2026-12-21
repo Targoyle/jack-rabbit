@@ -4,12 +4,18 @@ import { connectBackoffDelay } from '@/nostr/pool/backoff';
 export type TrackedSocket = {
   /** The socket is still CONNECTING or OPEN. */
   isLive(): boolean;
+  /** The relay stopped waiting for the socket, but its handshake is still running. */
+  isReleased(): boolean;
+  /** The relay stopped waiting: finish the handshake without it, within a limit. */
+  release(): void;
   /** Stop using the socket: close it and ignore any later events. */
   abandon(): void;
 };
 
 type RelayEntry = {
   current: TrackedSocket | null;
+  /** Set only while `handOver` runs. */
+  opened: WebSocket | undefined;
   failureCount: number;
   nextAttemptAt: number;
 };
@@ -21,10 +27,16 @@ type RelayEntry = {
 export class RelaySocketRegistry {
   private entries = new Map<string, RelayEntry>();
 
+  /**
+   * Called when a released socket opened after all. It should connect the relay
+   * again before it returns, so that the new attempt takes the opened socket.
+   */
+  onLateOpen: ((url: string) => void) | undefined;
+
   private entry(url: string): RelayEntry {
     let entry = this.entries.get(url);
     if (entry == null) {
-      entry = { current: null, failureCount: 0, nextAttemptAt: 0 };
+      entry = { current: null, opened: undefined, failureCount: 0, nextAttemptAt: 0 };
       this.entries.set(url, entry);
     }
     return entry;
@@ -32,12 +44,14 @@ export class RelaySocketRegistry {
 
   /**
    * Registers a socket as the one live socket for the URL.
-   * Returns false while the relay is backing off, in which case the socket
-   * must not be opened. A previous live socket is abandoned first.
+   * Returns false while the relay is backing off or a released socket is still
+   * in its handshake, in which case the socket must not be opened. Any other
+   * live socket is abandoned first.
    */
   admit(url: string, socket: TrackedSocket, now: number): boolean {
     const entry = this.entry(url);
     const previous = entry.current;
+    if (previous?.isReleased()) return false;
     if (previous != null && previous !== socket && previous.isLive()) {
       previous.abandon();
       entry.current = null;
@@ -47,6 +61,37 @@ export class RelaySocketRegistry {
     if (now < entry.nextAttemptAt) return false;
     entry.current = socket;
     return true;
+  }
+
+  /** A new attempt would be refused, so there is no point in starting one. */
+  isWaiting(url: string, now: number): boolean {
+    const entry = this.entries.get(url);
+    if (entry == null) return false;
+    return entry.current?.isReleased() === true || now < entry.nextAttemptAt;
+  }
+
+  /**
+   * Offers the socket of a released attempt, which has just opened, to the next one.
+   * Returns false when nobody took it, in which case the caller must close it.
+   */
+  handOver(url: string, opened: WebSocket): boolean {
+    const entry = this.entry(url);
+    entry.current = null;
+    entry.opened = opened;
+    this.onLateOpen?.(url);
+    const taken = entry.opened == null;
+    entry.opened = undefined;
+    return taken;
+  }
+
+  /** Takes the socket being offered by `handOver`, if any, as the one live socket. */
+  takeOpened(url: string, socket: TrackedSocket): WebSocket | undefined {
+    const entry = this.entry(url);
+    const { opened } = entry;
+    if (opened == null) return undefined;
+    entry.opened = undefined;
+    entry.current = socket;
+    return opened;
   }
 
   /** A socket opened: the relay is healthy, so drop the backoff. */
@@ -70,9 +115,16 @@ export class RelaySocketRegistry {
     if (entry.current === socket) entry.current = null;
   }
 
-  /** The browser came back online: retry every relay immediately. */
+  /**
+   * The browser came back online: retry every relay immediately.
+   * A released handshake was started on the previous network, so it is dropped.
+   */
   resetBackoff(): void {
     this.entries.forEach((entry) => {
+      if (entry.current?.isReleased()) {
+        entry.current.abandon();
+        entry.current = null;
+      }
       entry.failureCount = 0;
       entry.nextAttemptAt = 0;
     });

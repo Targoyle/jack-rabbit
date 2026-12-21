@@ -5,11 +5,16 @@ import { RelaySocketRegistry, type TrackedSocket } from '@/nostr/pool/relaySocke
 const URL = 'wss://relay.example/';
 
 const createSocket = (live = true) => {
-  const state = { live };
+  const state = { live, released: false };
   const socket: TrackedSocket = {
     isLive: () => state.live,
+    isReleased: () => state.released,
+    release: () => {
+      state.released = true;
+    },
     abandon: vi.fn(() => {
       state.live = false;
+      state.released = false;
     }),
   };
   return { socket, state };
@@ -39,6 +44,56 @@ describe('RelaySocketRegistry', () => {
     // After the backoff, the next attempt is admitted.
     expect(registry.admit(URL, second.socket, 2_000)).toBe(true);
     expect(registry.current(URL)).toBe(second.socket);
+  });
+
+  it('refuses new sockets while a released one is still in its handshake', () => {
+    const registry = new RelaySocketRegistry();
+    const slow = createSocket();
+    registry.admit(URL, slow.socket, 0);
+    expect(registry.isWaiting(URL, 0)).toBe(false);
+
+    slow.socket.release();
+    expect(registry.isWaiting(URL, 0)).toBe(true);
+    expect(registry.admit(URL, createSocket().socket, 0)).toBe(false);
+    expect(slow.socket.abandon).not.toHaveBeenCalled();
+    expect(registry.failureCount(URL)).toBe(0);
+  });
+
+  it('hands an opened socket to the first taker only', () => {
+    const registry = new RelaySocketRegistry();
+    const opened = {} as WebSocket;
+    const taker = createSocket();
+    const late = createSocket();
+    registry.onLateOpen = (url) => {
+      expect(registry.takeOpened(url, taker.socket)).toBe(opened);
+      expect(registry.takeOpened(url, late.socket)).toBeUndefined();
+    };
+
+    expect(registry.handOver(URL, opened)).toBe(true);
+    expect(registry.current(URL)).toBe(taker.socket);
+  });
+
+  it('keeps no opened socket that nobody took', () => {
+    const registry = new RelaySocketRegistry();
+
+    expect(registry.handOver(URL, {} as WebSocket)).toBe(false);
+    expect(registry.takeOpened(URL, createSocket().socket)).toBeUndefined();
+  });
+
+  it('abandons released sockets when the browser comes back online', () => {
+    const registry = new RelaySocketRegistry();
+    const released = createSocket();
+    const open = createSocket();
+    registry.admit(URL, released.socket, 0);
+    released.socket.release();
+    registry.admit('wss://other.example/', open.socket, 0);
+
+    registry.resetBackoff();
+
+    expect(released.socket.abandon).toHaveBeenCalledTimes(1);
+    expect(registry.current(URL)).toBeNull();
+    expect(open.socket.abandon).not.toHaveBeenCalled();
+    expect(registry.current('wss://other.example/')).toBe(open.socket);
   });
 
   it('does not treat a closed socket as live', () => {
