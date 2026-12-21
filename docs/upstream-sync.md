@@ -30,13 +30,21 @@ rebase ではなく merge を使う。
 上流のファイルを変えたら、この表に足す。
 取り込みで衝突したときに、どちらの変更を残すかをここで判断する。
 
-| ファイル                   | 変更                                                            | 理由                                                   |
-| -------------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| `.gitignore`               | 末尾に、フォークの生成物の行を追加                              | `.build/`、`.tools/`、`.venv/`、`public/wasm/` など    |
-| `eslint.config.mjs`        | `ignores` に `public/wasm/` を追加                              | wasm-bindgen が生成した JS を lint の対象から外す      |
-| `.github/workflows/ci.yml` | 「Set CNAME」と「Deploy」を、上流のリポジトリでだけ動くよう限定 | フォークから上流のドメイン名でデプロイしないようにする |
-| `README.md`                | 冒頭に、フォークである旨の表示を追加                            | AGPL 第 5 条 a（改変した旨と日付の表示）               |
-| `src/nostr/usePool.ts`     | プールの親クラスを `ManagedPool` に変え、WebSocket の実装を渡す | WebSocket が残り続ける問題の修正（`src/nostr/pool/`）  |
+| ファイル                         | 変更                                                            | 理由                                                   |
+| -------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
+| `.gitignore`                     | 末尾に、フォークの生成物の行を追加                              | `.build/`、`.tools/`、`.venv/`、`public/wasm/` など    |
+| `eslint.config.mjs`              | `ignores` に `public/wasm/` を追加                              | wasm-bindgen が生成した JS を lint の対象から外す      |
+| `.github/workflows/ci.yml`       | 「Set CNAME」と「Deploy」を、上流のリポジトリでだけ動くよう限定 | フォークから上流のドメイン名でデプロイしないようにする |
+| `README.md`                      | 冒頭に、フォークである旨の表示を追加                            | AGPL 第 5 条 a（改変した旨と日付の表示）               |
+| `src/nostr/usePool.ts`           | プールの親クラスを `ManagedPool` に変え、WebSocket の実装を渡す | WebSocket が残り続ける問題の修正（`src/nostr/pool/`）  |
+| `src/pages/Hello.tsx`            | タイトルを「JackRabbit」に変え、アイコンの参照先を変更          | フォークの名前とアイコン                               |
+| `src/components/modal/About.tsx` | アイコンの参照先を変更                                          | 同上                                                   |
+| `src/core/colorThemes.ts`        | テーマごとのアイコンの参照先を変更                              | 同上                                                   |
+| `index.html`                     | favicon の参照先を変更                                          | 同上                                                   |
+| `public/manifest.json`           | アイコンの参照先を変更                                          | 同上                                                   |
+
+アイコン（`public/images/jack-rabbit*.png`）は、上流の `public/images/rabbit*.png` にサングラスを重ねて作っている。
+上流の画像が変わったら、`uv run python tools/make_icons.py` で作り直す。
 
 ## 上流に無いファイルのうち、全体に影響するもの
 

@@ -53,8 +53,10 @@ const Hello: Component = () => {
   return (
     <div class="mx-auto flex max-w-screen-sm flex-col items-center p-4 text-fg">
       <div class="flex flex-col items-center gap-4 rounded-sm p-4">
-        <img src={resolveAsset('images/rabbit_256.png')} width="96" alt="logo" height="96" />
-        <h1 class="text-5xl font-black text-primary">Rabbit</h1>
+        <img src={resolveAsset('images/jack-rabbit_256.png')} width="96" alt="logo" height="96" />
+        <h1 class="text-5xl font-black text-primary">
+          <span class="text-link">Jack</span>Rabbit
+        </h1>
         <div>Rabbit is a Web client for Nostr.</div>
       </div>
       <div class="rounded-md p-8 shadow-md">
