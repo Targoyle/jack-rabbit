@@ -33,7 +33,7 @@ rebase ではなく merge を使う。
 | ファイル                                     | 変更                                                                                  | 理由                                                                        |
 | -------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `.gitignore`                                 | 末尾に、フォークの生成物の行を追加                                                    | `.build/`、`.tools/`、`.venv/`、`public/wasm/` など                         |
-| `eslint.config.mjs`                          | `ignores` に `public/wasm/` を追加                                                    | wasm-bindgen が生成した JS を lint の対象から外す                           |
+| `eslint.config.mjs`                          | `ignores` に `public/wasm/` と `.build/` を追加                                       | 生成された JS を lint の対象から外す                                        |
 | `.github/workflows/ci.yml`                   | 「Set CNAME」と「Deploy」を、上流のリポジトリでだけ動くよう限定                       | フォークから上流のドメイン名でデプロイしないようにする                      |
 | `README.md`                                  | 冒頭にフォークである旨の表示を追加。名前と、使い方の URL を変更                       | AGPL 第 5 条 a（改変した旨と日付の表示）と、フォークの名前                  |
 | `package.json`、`package-lock.json`          | `name` を `jack-rabbit` に変更                                                        | フォークの名前                                                              |

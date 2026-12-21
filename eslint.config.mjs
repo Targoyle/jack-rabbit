@@ -13,7 +13,7 @@ import typescriptEslint, {
 
 export default typescriptEslint.config(
   {
-    ignores: ['dist/', 'node_modules/', 'public/wasm/'],
+    ignores: ['dist/', 'node_modules/', 'public/wasm/', '.build/'],
   },
   {
     languageOptions: {
