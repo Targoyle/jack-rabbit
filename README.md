@@ -3,7 +3,7 @@
 > 上流の作者や rabbit.syusui.net とは関係がありません。
 > 開発に関する情報は [AGENTS.md](./AGENTS.md) と [HANDOFF.md](./HANDOFF.md) にあります。
 
-# Rabbit 🐰
+# JackRabbit 🐰
 
 A nostr client like TweetDeck made with SolidJS.
 
@@ -11,13 +11,15 @@ A nostr client like TweetDeck made with SolidJS.
 
 1. NIP-07に対応したブラウザ拡張機能のインストールが事前に必要です
    - [NIP-07](https://scrapbox.io/nostr/NIP-07#63e1c10c8b8fcb00000584fc) を参考に拡張機能をインストールしてください。
-1. https://rabbit.syusui.net/ にアクセス
+1. https://jackrabbit.sabotenism.cc/ にアクセス
 1. NIP-07拡張機能に許可を求められるので許可ボタンを押す
 1. タイムラインが表示されます
 
 ## LICENSE
 
 Copyright (C) 2023, 2024 Shusui Moyatani and [Rabbit contributors](https://github.com/syusui-s/rabbit/graphs/contributors)
+
+Modifications copyright (C) 2026 JackRabbit contributors
 
 AGPL-3.0-or-later
 

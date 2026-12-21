@@ -3,6 +3,11 @@
 このファイルが正本。CLAUDE.md はこれを読み込むだけのポインタ。
 毎セッション丸ごと読まれるので 200 行以内に保ち、詳細は「地図」の先に書く。
 
+特定の PC や人だけに当てはまる指示と記録は、名前に `.local.` を含むファイルに分けてある。
+git 管理外なので、無ければ飛ばす。あれば、作業の前に次のファイルを必ず読む。
+
+@AGENTS.local.md
+
 ## プロジェクト概要
 
 jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/rabbit)（SolidJS、Vite、TypeScript、AGPL-3.0-or-later）のフォーク。
@@ -22,13 +27,14 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 
 ## よく使うコマンド
 
-| 目的                              | コマンド                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 開発サーバー                      | `npm run dev`（http://localhost:3000）                                                              |
-| wasm のビルド                     | `node scripts/buildWasm.mjs`（階層を絞るときは `--tier simd`）                                      |
-| TypeScript のテスト、型検査、lint | `npm test`、`npm run tsc`、`npm run lint`                                                           |
-| Rust のテスト、lint               | `cargo test --workspace`、`cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings` |
-| Python のテスト、lint             | `uv run pytest`、`uv run ruff check tools`                                                          |
+| 目的                               | コマンド                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 開発サーバー                       | `npm run dev`（http://localhost:3000）                                                              |
+| wasm のビルド                      | `node scripts/buildWasm.mjs`（階層を絞るときは `--tier simd`）                                      |
+| TypeScript のテスト、型検査、lint  | `npm test`、`npm run tsc`、`npm run lint`                                                           |
+| Rust のテスト、lint                | `cargo test --workspace`、`cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings` |
+| 公開用のビルド（ソースを同梱する） | `node scripts/buildSite.mjs`                                                                        |
+| Python のテスト、lint              | `uv run pytest`、`uv run ruff check tools`                                                          |
 
 ## ルール
 
@@ -41,6 +47,8 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
   依存を足す前に `docs/licensing/README.md` の許可リストを確認する。
 - [MUST] 公開リポジトリへの push と Web へのデプロイの前に、`docs/licensing/fork-obligations.md` の 5 節の一覧を済ませる。
 - [MUST] 秘密鍵（`nsec1...`）をファイルに書かない。上流の `scripts/checkSecrets.mjs` が commit 時に検査する。
+- [MUST] このリポジトリは公開している。特定の PC、サーバー、人に関する情報は、ファイルにも commit メッセージにも書かない。
+  書く必要があるものは、名前に `.local.` を含むファイル（git 管理外）に置く。
 - [SHOULD] 高速化は計測と組にして入れる。JavaScript の実装との差を数値で記録する。
 - [SHOULD] TypeScript は上流の書き方に合わせる（`@/` から始まる import、Prettier、ESLint）。
 - [SHOULD] 大きな生成物は、名前が `.` で始まるフォルダに置く。`checkSecrets.mjs` は、それ以外のフォルダを commit のたびに全部読む。
@@ -48,17 +56,18 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 
 ## 地図
 
-| 場所              | 中身                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------- |
-| `src/`            | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面          |
-| `src/wasm/`       | フォークで足した、wasm の読み込みと機能検出                                        |
-| `src/nostr/pool/` | フォークで足した、リレーへの接続の管理（WebSocket を残さない、再接続と購読の再開） |
-| `crates/core/`    | wasm にする Rust のクレート（`jack-rabbit-core`）                                  |
-| `scripts/`        | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs`                   |
-| `tools/`          | 開発用の Python スクリプト（uv）                                                   |
-| `public/wasm/`    | wasm の生成物（git 管理外）                                                        |
-| `docs/`           | 手順と参照情報（下の索引）                                                         |
-| `HANDOFF.md`      | 今の状態と次の一手                                                                 |
+| 場所              | 中身                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| `src/`            | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面           |
+| `src/wasm/`       | フォークで足した、wasm の読み込みと機能検出                                         |
+| `src/fork/`       | フォークで足した、名前やソースのリンクなどの情報                                    |
+| `src/nostr/pool/` | フォークで足した、リレーへの接続の管理（WebSocket を残さない、再接続と購読の再開）  |
+| `crates/core/`    | wasm にする Rust のクレート（`jack-rabbit-core`）                                   |
+| `scripts/`        | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs` と `buildSite.mjs` |
+| `tools/`          | 開発用の Python スクリプト（uv）                                                    |
+| `public/wasm/`    | wasm の生成物（git 管理外）                                                         |
+| `docs/`           | 手順と参照情報（下の索引）                                                          |
+| `HANDOFF.md`      | 今の状態と次の一手                                                                  |
 
 ### 索引
 

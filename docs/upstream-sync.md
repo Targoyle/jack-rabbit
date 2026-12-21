@@ -5,7 +5,7 @@
 | 名前       | 指すもの                                                                  |
 | ---------- | ------------------------------------------------------------------------- |
 | `upstream` | https://github.com/syusui-s/rabbit 。取得にだけ使い、push しない          |
-| `origin`   | まだ無い。公開先を決めたら足す                                            |
+| `origin`   | https://github.com/Targoyle/jack-rabbit 。公開先                          |
 | `main`     | jack-rabbit の本線。上流の `main` の `e51b86c`（2026-12-21 時点）から分岐 |
 
 ## 取り込みの手順
@@ -30,18 +30,21 @@ rebase ではなく merge を使う。
 上流のファイルを変えたら、この表に足す。
 取り込みで衝突したときに、どちらの変更を残すかをここで判断する。
 
-| ファイル                         | 変更                                                            | 理由                                                                        |
-| -------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `.gitignore`                     | 末尾に、フォークの生成物の行を追加                              | `.build/`、`.tools/`、`.venv/`、`public/wasm/` など                         |
-| `eslint.config.mjs`              | `ignores` に `public/wasm/` を追加                              | wasm-bindgen が生成した JS を lint の対象から外す                           |
-| `.github/workflows/ci.yml`       | 「Set CNAME」と「Deploy」を、上流のリポジトリでだけ動くよう限定 | フォークから上流のドメイン名でデプロイしないようにする                      |
-| `README.md`                      | 冒頭に、フォークである旨の表示を追加                            | AGPL 第 5 条 a（改変した旨と日付の表示）                                    |
-| `src/nostr/usePool.ts`           | プールの親クラスを `ManagedPool` に変え、WebSocket の実装を渡す | WebSocket が残り続ける問題と、購読が戻らない問題の修正（`src/nostr/pool/`） |
-| `src/pages/Hello.tsx`            | タイトルを「JackRabbit」に変え、アイコンの参照先を変更          | フォークの名前とアイコン                                                    |
-| `src/components/modal/About.tsx` | アイコンの参照先を変更                                          | 同上                                                                        |
-| `src/core/colorThemes.ts`        | テーマごとのアイコンの参照先を変更                              | 同上                                                                        |
-| `index.html`                     | favicon の参照先を変更                                          | 同上                                                                        |
-| `public/manifest.json`           | アイコンの参照先を変更                                          | 同上                                                                        |
+| ファイル                                     | 変更                                                                                  | 理由                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `.gitignore`                                 | 末尾に、フォークの生成物の行を追加                                                    | `.build/`、`.tools/`、`.venv/`、`public/wasm/` など                         |
+| `eslint.config.mjs`                          | `ignores` に `public/wasm/` を追加                                                    | wasm-bindgen が生成した JS を lint の対象から外す                           |
+| `.github/workflows/ci.yml`                   | 「Set CNAME」と「Deploy」を、上流のリポジトリでだけ動くよう限定                       | フォークから上流のドメイン名でデプロイしないようにする                      |
+| `README.md`                                  | 冒頭にフォークである旨の表示を追加。名前と、使い方の URL を変更                       | AGPL 第 5 条 a（改変した旨と日付の表示）と、フォークの名前                  |
+| `package.json`、`package-lock.json`          | `name` を `jack-rabbit` に変更                                                        | フォークの名前                                                              |
+| `CONTRIBUTING.md`、`.github/ISSUE_TEMPLATE/` | 報告先のリンクをフォークに変え、担当者の指定を削除                                    | 上流の作者に報告が届かないようにする                                        |
+| `src/nostr/usePool.ts`                       | プールの親クラスを `ManagedPool` に変え、WebSocket の実装を渡す                       | WebSocket が残り続ける問題と、購読が戻らない問題の修正（`src/nostr/pool/`） |
+| `src/pages/Hello.tsx`                        | 名前、アイコン、説明文、著作権の表示、ソースのリンクを変更                            | フォークの名前と、AGPL の表示の義務                                         |
+| `src/components/modal/About.tsx`             | 同上。上流へのバグ報告のボタンを削除し、commit の定義を `src/fork/forkInfo.ts` に移動 | 同上                                                                        |
+| `src/components/SideBar.tsx`                 | アイコンの代替テキストの名前を変更                                                    | フォークの名前                                                              |
+| `src/core/colorThemes.ts`                    | テーマごとのアイコンの参照先を変更                                                    | 同上                                                                        |
+| `index.html`                                 | 名前、favicon、リンク共有の情報（OGP）を変更                                          | フォークの名前と公開先                                                      |
+| `public/manifest.json`、`public/404.html`    | 名前とアイコンを変更                                                                  | フォークの名前                                                              |
 
 アイコン（`public/images/jack-rabbit*.png`）は、上流の `public/images/rabbit*.png` にサングラスを重ねて作っている。
 上流の画像が変わったら、`uv run python tools/make_icons.py` で作り直す。

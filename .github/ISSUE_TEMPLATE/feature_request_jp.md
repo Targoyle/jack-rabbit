@@ -3,7 +3,7 @@ name: 機能要望
 about: このプロジェクトにアイデアを提案します
 title: ''
 labels: enhancement
-assignees: syusui-s
+assignees: ''
 ---
 
 **要望は何らかの問題に関連していますか？説明してください**

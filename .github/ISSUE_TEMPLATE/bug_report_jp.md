@@ -3,7 +3,7 @@ name: バグ報告
 about: 改善に取り組めるように報告を作成します
 title: ''
 labels: bug
-assignees: syusui-s
+assignees: ''
 ---
 
 **バグの説明**
