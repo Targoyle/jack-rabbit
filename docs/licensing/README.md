@@ -46,8 +46,10 @@ rust-crates.md の提案で、機械的に照合する仕組みはまだ無い�
 
 ## フォークの作業として残っているもの
 
-- About 画面の依存一覧に、wasm にリンクしたクレートと Rust 標準ライブラリの表示を足す。
-  今の `scripts/generatePackageInfo.mjs` は npm の依存しか集めない。方式の提案は rust-crates.md の 4 節にある。
+- About 画面の依存一覧への、wasm にリンクしたクレートと Rust 標準ライブラリの表示は対応済み（2026-12-22）。
+  `scripts/rustLicenses.mjs` が `cargo tree` でリンクされるクレートを取り、本文をレジストリのソースから読んで、
+  `scripts/generatePackageInfo.mjs` が npm の依存と同じ形で足す。公開ビルドでは取得できないと失敗する。
+  cargo-about の導入（rust-crates.md の 4 節の提案）は見送り、許可リストとの機械的な照合はまだ無い。
 - `scripts/generatePackageInfo.mjs` は、npm の依存 146 件のうち 19 件を一覧に載せず、21 件でライセンスファイルを拾えない（npm-dependencies.md の 1 節と 4 節）。
   上流にもある不具合で、修正を上流へ戻せる。
 - nostr-wasm が内包する libsecp256k1 の許諾文が、配布物のどこにも出ていない（npm-dependencies.md の 3 節）。

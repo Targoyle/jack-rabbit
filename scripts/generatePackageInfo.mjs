@@ -67,6 +67,15 @@ export default async function generateDependencyJson() {
   const { name, author, version, homepage } = selfPackageInfo;
 
   const packages = await generatePackages(name);
+  // jack-rabbit: wasm にリンクされる Rust クレートと標準ライブラリの表示も足す。
+  // Rust が無い環境の開発では省くが、公開ビルド（buildSite.mjs）では必須にする。
+  try {
+    const { collectRustPackages } = await import('./rustLicenses.mjs');
+    packages.push(...collectRustPackages());
+  } catch (e) {
+    if (process.env.JACK_RABBIT_REQUIRE_RUST_LICENSES === '1') throw e;
+    console.error('Rust のライセンス表示を省きました。', e);
+  }
   const myLicense = await fs.readFile('./LICENSE', { encoding: 'utf8' });
 
   const result = {

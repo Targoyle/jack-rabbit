@@ -7,7 +7,7 @@
  * requires offering it to the users. Push the commit before publishing the site.
  */
 import { spawn } from 'node:child_process';
-import { rm, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
@@ -46,16 +46,19 @@ export const buildSite = async () => {
     runBin('typescript/bin/tsc', ['--noEmit', '--skipLibCheck']),
   ]);
 
+  // Build every wasm tier into public/wasm/ so that Vite copies it into the site.
+  // The app loads it at runtime, and the crates' licenses go into packageInfo.json.
+  await run(process.execPath, [path.join(ROOT, 'scripts', 'buildWasm.mjs')]);
+
+  process.env.JACK_RABBIT_REQUIRE_RUST_LICENSES = '1';
   const { default: generatePackageInfo } = await import('./generatePackageInfo.mjs');
   await generatePackageInfo();
   await runBin('vite/bin/vite.js', ['build', '--outDir', SITE_DIR, '--emptyOutDir'], {
     env: { VITE_COMMIT: commit },
   });
 
-  // The app does not load it yet, and shipping it would require its crates' licenses.
-  await rm(path.join(SITE_DIR, 'wasm'), { recursive: true, force: true });
-
   await stat(path.join(SITE_DIR, 'index.html'));
+  await stat(path.join(SITE_DIR, 'wasm', 'manifest.json'));
   console.log(`built ${commit} in ${path.relative(ROOT, SITE_DIR)}`);
   return commit;
 };
