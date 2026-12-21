@@ -36,6 +36,7 @@ rebase ではなく merge を使う。
 | `eslint.config.mjs`        | `ignores` に `public/wasm/` を追加                              | wasm-bindgen が生成した JS を lint の対象から外す      |
 | `.github/workflows/ci.yml` | 「Set CNAME」と「Deploy」を、上流のリポジトリでだけ動くよう限定 | フォークから上流のドメイン名でデプロイしないようにする |
 | `README.md`                | 冒頭に、フォークである旨の表示を追加                            | AGPL 第 5 条 a（改変した旨と日付の表示）               |
+| `src/nostr/usePool.ts`     | プールの親クラスを `ManagedPool` に変え、WebSocket の実装を渡す | WebSocket が残り続ける問題の修正（`src/nostr/pool/`）  |
 
 ## 上流に無いファイルのうち、全体に影響するもの
 

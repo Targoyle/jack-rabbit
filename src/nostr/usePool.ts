@@ -1,12 +1,15 @@
 import { createRoot, createSignal } from 'solid-js';
 
-import { AbstractSimplePool } from 'nostr-tools/abstract-pool';
 import { type AbstractRelay } from 'nostr-tools/abstract-relay';
 import { normalizeURL } from 'nostr-tools/utils';
 import { setNostrWasm, verifyEvent } from 'nostr-tools/wasm';
 import { initNostrWasm } from 'nostr-wasm';
 
-class Pool extends AbstractSimplePool {
+import { ManagedPool } from '@/nostr/pool/managedPool';
+import { createManagedWebSocket } from '@/nostr/pool/managedWebSocket';
+import { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
+
+class Pool extends ManagedPool {
   getRelay(relayUrl: string): AbstractRelay | undefined {
     return this.relays.get(normalizeURL(relayUrl));
   }
@@ -17,7 +20,15 @@ initNostrWasm()
   .catch((err) => console.error(err));
 
 const createPool = () => {
-  const newPool = new Pool({ verifyEvent });
+  const registry = new RelaySocketRegistry();
+  const ManagedWebSocket = createManagedWebSocket({
+    registry,
+    onlineTarget: typeof window === 'undefined' ? undefined : window,
+  });
+  const newPool = new Pool({
+    verifyEvent,
+    websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
+  });
   newPool.trackRelays = true;
   return newPool;
 };
