@@ -2,6 +2,7 @@ import { type Component, createResource, For, Show } from 'solid-js';
 
 import BasicModal from '@/components/modal/BasicModal';
 import SafeLink from '@/components/utils/SafeLink';
+import { commit, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
 import resolveAsset from '@/utils/resolveAsset';
@@ -33,8 +34,6 @@ const fetchPackageInfo = async (): Promise<PackageInfo> => {
   return JSON.parse(body) as PackageInfo;
 };
 
-const commit = import.meta.env.VITE_COMMIT as string | null;
-
 const authorPubkey = '96203d66276e3214ea93b6c78a577c3c9a7279f9ee7e51b22f3b8c17643a819c';
 
 const About: Component<AboutProps> = (props) => {
@@ -56,7 +55,7 @@ const About: Component<AboutProps> = (props) => {
           />
 
           <h1 class="my-4">
-            Rabbit{' '}
+            JackRabbit{' '}
             <span id="app-version">
               <Show when={commit} fallback="(dev)">
                 {' '}
@@ -64,18 +63,19 @@ const About: Component<AboutProps> = (props) => {
               </Show>
             </span>
           </h1>
+          <p class="text-sm">
+            An unofficial version of{' '}
+            <SafeLink class="text-link underline" href={upstreamUrl}>
+              Rabbit
+            </SafeLink>
+            , modified since 2026-12-21.
+          </p>
         </div>
 
         <div class="my-4 flex justify-center gap-3">
           <SafeLink
             class="rounded-sm border-2 border-primary px-4 py-2 font-bold text-primary hover:border-primary-hover hover:text-primary-hover"
-            href="https://github.com/syusui-s/rabbit/issues/new/choose"
-          >
-            {i18n.t('about.bugReport')}
-          </SafeLink>
-          <SafeLink
-            class="rounded-sm border-2 border-primary px-4 py-2 font-bold text-primary hover:border-primary-hover hover:text-primary-hover"
-            href="https://github.com/syusui-s/rabbit"
+            href={sourceUrl()}
           >
             {i18n.t('about.sourceCode')}
           </SafeLink>
@@ -99,6 +99,8 @@ const About: Component<AboutProps> = (props) => {
           >
             Rabbit contributors
           </SafeLink>
+          <br />
+          Modifications copyright &copy; 2026 JackRabbit contributors
         </p>
 
         <pre class="max-h-96 overflow-auto rounded-sm bg-bg-tertiary p-2 text-sm">

@@ -4,6 +4,7 @@ import { useNavigate } from '@solidjs/router';
 
 import SignerExtensions from '@/components/SignerExtensions';
 import SafeLink from '@/components/utils/SafeLink';
+import { sourceUrl, upstreamUrl } from '@/fork/forkInfo';
 import usePersistStatus from '@/hooks/usePersistStatus';
 import { useTranslation } from '@/i18n/useTranslation';
 import resolveAsset from '@/utils/resolveAsset';
@@ -57,7 +58,14 @@ const Hello: Component = () => {
         <h1 class="text-5xl font-black text-primary">
           <span class="text-link">Jack</span>Rabbit
         </h1>
-        <div>Rabbit is a Web client for Nostr.</div>
+        <div>JackRabbit is a Web client for Nostr.</div>
+        <div class="text-sm text-fg-secondary">
+          An unofficial, modified version of{' '}
+          <SafeLink class="underline hover:text-fg-tertiary" href={upstreamUrl}>
+            Rabbit
+          </SafeLink>
+          .
+        </div>
       </div>
       <div class="rounded-md p-8 shadow-md">
         <Switch>
@@ -102,11 +110,11 @@ const Hello: Component = () => {
         </SafeLink>
       </p>
       <p class="mt-1 text-xs text-fg-secondary">
-        <SafeLink
-          class="underline hover:text-fg-tertiary"
-          href="https://github.com/syusui-s/rabbit"
-        >
-          GitHub
+        Modifications copyright &copy; 2026 JackRabbit contributors
+      </p>
+      <p class="mt-1 text-xs text-fg-secondary">
+        <SafeLink class="underline hover:text-fg-tertiary" href={sourceUrl()}>
+          Source code (AGPL-3.0-or-later)
         </SafeLink>
       </p>
     </div>

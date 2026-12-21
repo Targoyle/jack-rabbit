@@ -329,7 +329,7 @@ const SideBar: Component = () => {
             <img
               class="size-8"
               src={resolveAsset(getColorTheme().rabbitIconPath)}
-              alt="About rabbit"
+              alt="About JackRabbit"
             />
           </button>
         </div>
