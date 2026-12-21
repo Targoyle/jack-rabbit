@@ -27,14 +27,14 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 
 ## よく使うコマンド
 
-| 目的                               | コマンド                                                                                            |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 開発サーバー                       | `npm run dev`（http://localhost:3000）                                                              |
-| wasm のビルド                      | `node scripts/buildWasm.mjs`（階層を絞るときは `--tier simd`）                                      |
-| TypeScript のテスト、型検査、lint  | `npm test`、`npm run tsc`、`npm run lint`                                                           |
-| Rust のテスト、lint                | `cargo test --workspace`、`cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings` |
-| 公開用のビルド（ソースを同梱する） | `node scripts/buildSite.mjs`                                                                        |
-| Python のテスト、lint              | `uv run pytest`、`uv run ruff check tools`                                                          |
+| 目的                              | コマンド                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 開発サーバー                      | `npm run dev`（http://localhost:3000）                                                              |
+| wasm のビルド                     | `node scripts/buildWasm.mjs`（階層を絞るときは `--tier simd`）                                      |
+| TypeScript のテスト、型検査、lint | `npm test`、`npm run tsc`、`npm run lint`                                                           |
+| Rust のテスト、lint               | `cargo test --workspace`、`cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings` |
+| 公開用のビルド（先に push する）  | `node scripts/buildSite.mjs`                                                                        |
+| Python のテスト、lint             | `uv run pytest`、`uv run ruff check tools`                                                          |
 
 ## ルール
 

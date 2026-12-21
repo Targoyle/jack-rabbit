@@ -75,7 +75,7 @@ const About: Component<AboutProps> = (props) => {
         <div class="my-4 flex justify-center gap-3">
           <SafeLink
             class="rounded-sm border-2 border-primary px-4 py-2 font-bold text-primary hover:border-primary-hover hover:text-primary-hover"
-            href={sourceUrl()}
+            href={sourceUrl}
           >
             {i18n.t('about.sourceCode')}
           </SafeLink>

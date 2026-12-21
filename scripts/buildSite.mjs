@@ -3,11 +3,11 @@
  *
  *   node scripts/buildSite.mjs
  *
- * The site contains the source of the commit it was built from, because the
- * AGPL requires offering it to the users.
+ * The site links to the source of the commit it was built from, because the AGPL
+ * requires offering it to the users. Push the commit before publishing the site.
  */
 import { spawn } from 'node:child_process';
-import { mkdir, rm, stat } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
@@ -54,11 +54,6 @@ export const buildSite = async () => {
 
   // The app does not load it yet, and shipping it would require its crates' licenses.
   await rm(path.join(SITE_DIR, 'wasm'), { recursive: true, force: true });
-
-  const name = `jack-rabbit-${commit}`;
-  const source = path.join(SITE_DIR, 'source', `${name}.tar.gz`);
-  await mkdir(path.dirname(source), { recursive: true });
-  await run('git', ['archive', '--format=tar.gz', `--prefix=${name}/`, '-o', source, 'HEAD']);
 
   await stat(path.join(SITE_DIR, 'index.html'));
   console.log(`built ${commit} in ${path.relative(ROOT, SITE_DIR)}`);

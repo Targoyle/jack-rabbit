@@ -113,7 +113,7 @@ const Hello: Component = () => {
         Modifications copyright &copy; 2026 JackRabbit contributors
       </p>
       <p class="mt-1 text-xs text-fg-secondary">
-        <SafeLink class="underline hover:text-fg-tertiary" href={sourceUrl()}>
+        <SafeLink class="underline hover:text-fg-tertiary" href={sourceUrl}>
           Source code (AGPL-3.0-or-later)
         </SafeLink>
       </p>

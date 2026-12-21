@@ -15,7 +15,8 @@
 - npm の本番依存 146 件に、上流の許可リストに無いライセンスは無い。すべて AGPL-3.0-or-later の成果物に同梱できると読める。
 - 公開リポジトリへ push する前と、Web へデプロイする前に、それぞれ済ませることがある。一覧は fork-obligations.md の 5 節にある。
   このうち、README への改変の表示と、CI のデプロイの停止は対応済み。
-- About 画面とトップページの「ソースコード」のリンクは、公開したビルドに同梱するソースの書庫を指す（AGPL 第 13 条。`scripts/buildSite.mjs` が作る）。
+- About 画面とトップページの「ソースコード」のリンクは、GitHub にある、公開中のビルドと同じ commit のソースを指す（AGPL 第 13 条。`src/fork/forkInfo.ts`）。
+  公開する前に、その commit を push しておく。
 - ロゴの PNG 4 点には、ライセンスも出所も書かれていない。公開するなら、独自のロゴに差し替えるか、上流の作者に確認する。
   `jack-rabbit*.png` は上流のロゴを改変したものなので、同じ確認が要る。
 - wasm-bindgen を使う限り、`unicode-ident`（`Unicode-3.0` を含む）が wasm 側の依存に入る。Rust 側の許可リストには `Unicode-3.0` が要る。

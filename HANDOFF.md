@@ -10,7 +10,8 @@
 - X の埋め込み用スクリプト（`widgets.js`）は、X の投稿を最初に表示するときに読み込む（`src/fork/twitterWidgets.ts`）。上流では起動時に必ず読み込む。
   アプリの動作で上流と異なるのは、ここまでの 3 点である。
 - 名前を「JackRabbit」にし、ウサギのアイコンに 8 ビット風のサングラスをかけた（`tools/make_icons.py` で生成）。
-- https://jackrabbit.sabotenism.cc/ で公開している。公開用のビルドは `scripts/buildSite.mjs` で作り、同じ commit のソースを同梱する。
+- https://jackrabbit.sabotenism.cc/ で公開している。公開用のビルドは `scripts/buildSite.mjs` で作る。
+  「ソースコード」のリンクは、GitHub にある同じ commit のソースを指す。リンク切れを防ぐため、公開する前にその commit を push する。
 - Rust を 3 つの階層（baseline、simd、relaxed-simd）の wasm にビルドし、実行環境に合う階層を読み込む仕組みがある。アプリからはまだ呼んでいない。
 - uv の Python 環境（`tools/`）、エージェント用の文書（AGENTS.md、`docs/`）、ライセンス調査（`docs/licensing/`）がある。
 
