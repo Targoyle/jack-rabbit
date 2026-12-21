@@ -8,7 +8,7 @@
  */
 import { decode, type DecodeResult } from 'nostr-tools/nip19';
 
-import { peekCore } from '@/wasm/core';
+import { disableCore, peekCore } from '@/wasm/core';
 
 import type { ParsedTextNote, ParsedTextNoteNode } from '@/nostr/parseTextNote';
 import type { CoreModule } from '@/wasm/loader';
@@ -233,5 +233,11 @@ export const parseTextNotesWithCore = (
 export const tryParseTextNoteWasm = (text: string): ParsedTextNote | undefined => {
   const loaded = peekCore();
   if (loaded == null) return undefined;
-  return parseTextNotesWithCore(loaded.core, [text])?.[0];
+  try {
+    return parseTextNotesWithCore(loaded.core, [text])?.[0];
+  } catch (err) {
+    // wasm が trap した場合など。この本文も以後の本文も、JavaScript の実装で解析する。
+    disableCore(err);
+    return undefined;
+  }
 };

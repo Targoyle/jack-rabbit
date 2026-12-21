@@ -46,6 +46,11 @@ const sampleTexts = [
   '#[abc] #[] #123 #_underscore #a-b',
   ':a:b:c: ::a: :a::b:',
   'nostr:npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq #tag',
+  // URL の文字集合の境界（`?`、`<`、`>`、`\`、`~`）
+  'Did you read https://example.com/post? <https://example.com/a>#tag',
+  'https://example.com/page#:~:text=hello https://example.com?q=~x https://example.com/a\\b',
+  'https://example.com/a/<b>/c?d<e>f#g<h>i "https://example.com/q?x=`y`"',
+  'https://example.com/{a}|b^c https://example.com/a?b={c}#d|e',
 ];
 
 // 再現できるように、固定の種から断片をつないで作る。
@@ -65,8 +70,21 @@ const fragments = [
   ':',
   '#',
   'http://a.b:12345/x(y) ',
+  'https://example.com/p?q=~#:~:t ',
+  '<https://example.com/a?>',
   '\n',
 ];
+
+// URL のパス、クエリ、フラグメントの直後に ASCII の記号を 1 文字ずつ置き、文字集合のずれを漏れなく調べる。
+const urlCharsetTexts = (): string[] => {
+  const texts: string[] = [];
+  for (let code = 0x20; code <= 0x7e; code += 1) {
+    const c = String.fromCharCode(code);
+    texts.push(`https://a.b/x${c}y z`, `https://a.b/x?q${c}y z`, `https://a.b/x#f${c}y z`);
+    texts.push(`https://a.b${c}y z`, `https://a.b/${c}`, `https://a.b?${c}`, `https://a.b#${c}`);
+  }
+  return texts;
+};
 
 const generatedTexts = (): string[] => {
   const texts: string[] = [];
@@ -108,7 +126,7 @@ describe.skipIf(manifest == null)('wasm core (built tiers)', () => {
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const texts = [...sampleTexts, ...generatedTexts()];
+      const texts = [...sampleTexts, ...urlCharsetTexts(), ...generatedTexts()];
       const expected = texts.map((text) => parseTextNote(text));
       const actual = parseTextNotesWithCore(core, texts);
       expect(actual).toEqual(expected);

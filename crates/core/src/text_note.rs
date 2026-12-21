@@ -46,63 +46,47 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// URL のパス部分の文字集合 `[-[\]~!$&'()*+.,:;@&=%\w]`。
-fn is_url_path_byte(b: u8) -> bool {
-    (45..=93).contains(&b)
-        || is_word_byte(b)
+/// URL のパス、クエリ、フラグメントに共通する文字集合。
+/// `[-[\]~!$&'()*+.,:;@=%\w]` の各文字を、範囲を使わずに列挙する。
+/// 範囲（たとえば `-` から `]`）で書くと、`< > ? \` などが紛れ込む。
+fn is_url_common_byte(b: u8) -> bool {
+    is_word_byte(b)
         || matches!(
             b,
-            b'!' | b'$' | b'&' | b'\'' | b'(' | b')' | b'*' | b'+' | b',' | b'%' | b'~'
+            b'-' | b'['
+                | b']'
+                | b'~'
+                | b'!'
+                | b'$'
+                | b'&'
+                | b'\''
+                | b'('
+                | b')'
+                | b'*'
+                | b'+'
+                | b'.'
+                | b','
+                | b':'
+                | b';'
+                | b'@'
+                | b'='
+                | b'%'
         )
+}
+
+/// URL のパス部分の文字集合 `[-[\]~!$&'()*+.,:;@&=%\w]`。
+fn is_url_path_byte(b: u8) -> bool {
+    is_url_common_byte(b)
 }
 
 /// URL のクエリ部分の文字集合 `[-[\]~!$&'()*+.,/:;%@&=\w?]`。
 fn is_url_query_byte(b: u8) -> bool {
-    (45..=93).contains(&b)
-        || is_word_byte(b)
-        || matches!(
-            b,
-            b'!' | b'$'
-                | b'&'
-                | b'\''
-                | b'('
-                | b')'
-                | b'*'
-                | b'+'
-                | b','
-                | b'/'
-                | b':'
-                | b';'
-                | b'%'
-                | b'@'
-                | b'='
-                | b'?'
-        )
+    is_url_common_byte(b) || matches!(b, b'/' | b'?')
 }
 
 /// URL のフラグメント部分の文字集合 `[-[\]~!$&'()*+.,/:;%@\w&=?#]`。
 fn is_url_fragment_byte(b: u8) -> bool {
-    (45..=93).contains(&b)
-        || is_word_byte(b)
-        || matches!(
-            b,
-            b'!' | b'$'
-                | b'&'
-                | b'\''
-                | b'('
-                | b')'
-                | b'*'
-                | b'+'
-                | b','
-                | b'/'
-                | b':'
-                | b';'
-                | b'%'
-                | b'@'
-                | b'='
-                | b'?'
-                | b'#'
-        )
+    is_url_common_byte(b) || matches!(b, b'/' | b'?' | b'#')
 }
 
 fn match_url(bytes: &[u8], start: usize) -> Option<usize> {
@@ -506,6 +490,27 @@ mod tests {
         assert_eq!(out[0], 1);
         assert_eq!(out[2], 0);
         assert_eq!(out[3], 45);
+    }
+
+    /// 最初の URL の終わり（UTF-16 の位置）。
+    fn first_url_end(text: &str) -> u32 {
+        let out = scan_text_note(text);
+        assert_eq!(out[1], NODE_URL, "{text}");
+        out[3]
+    }
+
+    #[test]
+    fn url_charset_matches_javascript() {
+        // `?`、`<`、`>`、`\` はパスに含めない。`~` はクエリとフラグメントに含める。
+        assert_eq!(first_url_end("https://example.com/post?"), 24);
+        assert_eq!(first_url_end("<https://example.com/a>"), 22);
+        assert_eq!(first_url_end("https://example.com/a\\b"), 21);
+        assert_eq!(first_url_end("https://example.com?q=~x"), 24);
+        assert_eq!(first_url_end("https://example.com/page#:~:text=hello"), 38);
+        assert_eq!(
+            node_types("<https://example.com/a>#tag"),
+            vec![NODE_URL, NODE_HASHTAG]
+        );
     }
 
     #[test]

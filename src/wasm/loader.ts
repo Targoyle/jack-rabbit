@@ -94,6 +94,10 @@ export const loadCore = async (
     const glueUrl = new URL(`${info.js}?v=${version}`, baseUrl);
     const wasmUrl = new URL(`${info.wasm}?v=${version}`, baseUrl);
     const core = await instantiateCore(glueUrl.href, wasmUrl);
+    // 古い manifest と新しいアプリが組み合わさった場合など、必要な関数が無ければ使わない。
+    if (typeof core.scanTextNotes !== 'function') {
+      throw new Error('the wasm module does not export scanTextNotes');
+    }
 
     const expected = info.targetFeatures.join(',');
     if (core.buildFeatures() !== expected) {
