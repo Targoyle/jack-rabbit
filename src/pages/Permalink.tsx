@@ -1,11 +1,11 @@
 import { createEffect, onMount } from 'solid-js';
 
 import { useNavigate, useParams } from '@solidjs/router';
-import { decode } from 'nostr-tools/nip19';
 
 import GlobalModal from '@/components/modal/GlobalModal';
 import SideBar from '@/components/SideBar';
 import useModalState from '@/hooks/useModalState';
+import decodeNip19 from '@/nostr/decodeNip19';
 
 const isProfile = (s: string): boolean => /^(npub|nprofile)1[ac-hj-np-z02-9]+$/.test(s);
 
@@ -20,7 +20,7 @@ const Permalink = () => {
     if (params.id != null) {
       if (isProfile(params.id)) {
         try {
-          const decoded = decode(params.id);
+          const decoded = decodeNip19(params.id);
           if (decoded.type === 'npub') {
             showProfile(decoded.data);
           } else if (decoded.type === 'nprofile') {

@@ -1,5 +1,6 @@
-import { decode, type DecodeResult } from 'nostr-tools/nip19';
+import { type DecodeResult } from 'nostr-tools/nip19';
 
+import decodeNip19 from '@/nostr/decodeNip19';
 import isValidId from '@/nostr/event/isValidId';
 import { tryParseTextNoteWasm } from '@/wasm/textNoteScanner';
 
@@ -144,7 +145,7 @@ const parseTextNote = (textNoteContent: string) => {
     } else if (match.groups?.mention) {
       pushPlainText(index);
       try {
-        const decoded = decode(match.groups.bech32);
+        const decoded = decodeNip19(match.groups.bech32);
         const bech32Entity: Bech32Entity = {
           type: 'Bech32Entity',
           content: match[0],

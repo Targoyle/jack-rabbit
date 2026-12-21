@@ -4,11 +4,12 @@ import { pathToFileURL } from 'url';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { malformedTlvs, runWithTimeLimit } from '@/nostr/nip19TestHelpers';
 import parseTextNote from '@/nostr/parseTextNote';
 import { detectCapabilities } from '@/wasm/capabilities';
 import { availableTiers, instantiateCore, type WasmManifest } from '@/wasm/loader';
 import { parseTextNotesWithCore } from '@/wasm/textNoteScanner';
-import { isTierSupported } from '@/wasm/tiers';
+import { isTierSupported, type WasmTier } from '@/wasm/tiers';
 
 // wasm は node scripts/buildWasm.mjs で作る。未ビルドならこのファイルのテストは飛ばす。
 const wasmDir = path.resolve(import.meta.dirname, '../../public/wasm');
@@ -107,11 +108,11 @@ const generatedTexts = (): string[] => {
 describe.skipIf(manifest == null)('wasm core (built tiers)', () => {
   const tiers = manifest == null ? [] : availableTiers(manifest);
 
-  it.each(tiers)('%s: should load and agree with the JavaScript reference', async (tier) => {
+  const instantiateTier = async (tier: WasmTier) => {
     const caps = await detectCapabilities();
     if (!isTierSupported(tier, caps)) {
       console.warn(`skip: this runtime does not support the "${tier}" tier`);
-      return;
+      return undefined;
     }
 
     const info = manifest?.tiers[tier];
@@ -121,6 +122,13 @@ describe.skipIf(manifest == null)('wasm core (built tiers)', () => {
       pathToFileURL(path.join(wasmDir, info.js)).href,
       fs.readFileSync(path.join(wasmDir, info.wasm)),
     );
+    return { core, info };
+  };
+
+  it.each(tiers)('%s: should load and agree with the JavaScript reference', async (tier) => {
+    const instantiated = await instantiateTier(tier);
+    if (instantiated == null) return;
+    const { core, info } = instantiated;
 
     expect(core.buildFeatures()).toBe(info.targetFeatures.join(','));
 
@@ -134,4 +142,33 @@ describe.skipIf(manifest == null)('wasm core (built tiers)', () => {
       warn.mockRestore();
     }
   });
+
+  it.each(tiers)(
+    '%s: should finish on malformed TLV mentions, with the same nodes and warnings as JavaScript',
+    async (tier) => {
+      const instantiated = await instantiateTier(tier);
+      if (instantiated == null) return;
+      const { core } = instantiated;
+
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        malformedTlvs.forEach(({ name, bech32 }) => {
+          const text = `hello nostr:${bech32} #tag ${bech32}`;
+
+          warn.mockClear();
+          const actual = runWithTimeLimit(() => parseTextNotesWithCore(core, [text]));
+          const actualWarnings = [...warn.mock.calls];
+
+          warn.mockClear();
+          const expected = runWithTimeLimit(() => parseTextNote(text));
+
+          expect(actual, name).toEqual([expected]);
+          expect(actualWarnings, name).toEqual(warn.mock.calls);
+          expect(actualWarnings, name).toHaveLength(2);
+        });
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 });

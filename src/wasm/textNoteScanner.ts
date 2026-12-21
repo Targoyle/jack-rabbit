@@ -6,8 +6,9 @@
  * wasm が読み込めていない場合や、単独サロゲートを含む文字列では undefined を返し、
  * 呼び出し側は JavaScript の実装を使う。
  */
-import { decode, type DecodeResult } from 'nostr-tools/nip19';
+import { type DecodeResult } from 'nostr-tools/nip19';
 
+import decodeNip19 from '@/nostr/decodeNip19';
 import { disableCore, peekCore } from '@/wasm/core';
 
 import type { ParsedTextNote, ParsedTextNoteNode } from '@/nostr/parseTextNote';
@@ -46,6 +47,8 @@ const parseTlv = (data: Uint8Array): TlvEntries => {
   const result: TlvEntries = new Map();
   let rest = data;
   while (rest.length > 0) {
+    // wasm 側で検査済みのはずだが、1 バイトだけ余ると rest が縮まず無限ループするので、ここでも止める。
+    if (rest.length < 2) throw new Error('not enough data to read TLV');
     const t = rest[0];
     const l = rest[1];
     const v = rest.slice(2, 2 + l);
@@ -179,7 +182,7 @@ const toParsedTextNote = (
         // 警告の内容を JavaScript の実装とそろえるため、失敗した入力だけ decode し直す。
         const bech32 = content.toLowerCase().startsWith('nostr:') ? content.slice(6) : content;
         try {
-          decode(bech32);
+          decodeNip19(bech32);
           throw new Error('Invalid ID');
         } catch (e) {
           console.warn(`ignored invalid bech32 entity: ${content}`, e);
