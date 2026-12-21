@@ -5,7 +5,9 @@
 
 use wasm_bindgen::prelude::*;
 
-pub mod probe;
+pub mod bech32;
+mod hashtag_ranges;
+pub mod text_note;
 
 /// このバイナリで有効なターゲット機能を、カンマ区切りで返す。
 ///
@@ -25,8 +27,8 @@ pub fn build_features() -> String {
     features.join(",")
 }
 
-/// 導通確認用。バイト列の総和を返す（u32 で折り返す）。
-#[wasm_bindgen(js_name = probeSumBytes)]
-pub fn probe_sum_bytes(data: &[u8]) -> u32 {
-    probe::sum_bytes(data)
+/// 複数件の投稿本文をまとめて走査する。形式は `text_note::scan_text_notes` を参照。
+#[wasm_bindgen(js_name = scanTextNotes)]
+pub fn scan_text_notes(data: &[u8], lengths: &[u32]) -> Vec<u32> {
+    text_note::scan_text_notes(data, lengths)
 }

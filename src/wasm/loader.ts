@@ -11,7 +11,7 @@ import { selectTier, WasmTiers, type WasmFeatureSupport, type WasmTier } from '@
 /** crates/core が wasm-bindgen で公開している関数 */
 export type CoreModule = {
   buildFeatures: () => string;
-  probeSumBytes: (data: Uint8Array) => number;
+  scanTextNotes: (data: Uint8Array, lengths: Uint32Array) => Uint32Array;
 };
 
 export type WasmSource = BufferSource | WebAssembly.Module | URL | string | Response;

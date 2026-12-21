@@ -1,6 +1,7 @@
 import { decode, type DecodeResult } from 'nostr-tools/nip19';
 
 import isValidId from '@/nostr/event/isValidId';
+import { tryParseTextNoteWasm } from '@/wasm/textNoteScanner';
 
 import type TagsBase from '@/nostr/event/TagsBase';
 
@@ -91,6 +92,9 @@ const hashTagRegex = /#(?<hashtag>[\p{Letter}\p{Number}_]+)/gu;
 const customEmojiRegex = /:(?<emoji>[\w-]+):/gu;
 
 const parseTextNote = (textNoteContent: string) => {
+  const wasmResult = tryParseTextNoteWasm(textNoteContent);
+  if (wasmResult != null) return wasmResult;
+
   const matches = [
     ...textNoteContent.matchAll(urlRegex),
     ...textNoteContent.matchAll(tagRefRegex),
