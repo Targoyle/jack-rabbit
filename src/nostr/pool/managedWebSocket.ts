@@ -1,4 +1,5 @@
 import type { RelaySocketRegistry, TrackedSocket } from '@/nostr/pool/relaySocketRegistry';
+import type { VerifyGate } from '@/nostr/pool/verifyGate';
 
 export type ManagedWebSocketOptions = {
   registry: RelaySocketRegistry;
@@ -6,6 +7,12 @@ export type ManagedWebSocketOptions = {
   now?: () => number;
   /** Target for the `online` event, usually `window`. */
   onlineTarget?: EventTarget;
+  /**
+   * Builds the gate that holds EVENT messages until their signatures are
+   * verified in a worker. Without it, messages are delivered as they arrive
+   * and nostr-tools verifies them synchronously.
+   */
+  createMessageGate?: (deliver: (event: MessageEvent) => void) => VerifyGate;
 };
 
 type Phase = 'connecting' | 'open' | 'closed' | 'abandoned';
@@ -20,6 +27,7 @@ export const createManagedWebSocket = ({
   webSocketImplementation = WebSocket,
   now = () => Date.now(),
   onlineTarget,
+  createMessageGate,
 }: ManagedWebSocketOptions) => {
   onlineTarget?.addEventListener('online', () => {
     registry.resetBackoff();
@@ -40,8 +48,11 @@ export const createManagedWebSocket = ({
 
     private phase: Phase = 'connecting';
 
+    private readonly gate: VerifyGate | undefined;
+
     constructor(url: string) {
       this.url = url;
+      this.gate = createMessageGate?.((ev) => this.onmessage?.(ev));
       if (!registry.admit(url, this, now())) {
         // The relay attaches its handlers right after construction, so fail later.
         Promise.resolve().then(() => this.handleBlocked());
@@ -71,6 +82,7 @@ export const createManagedWebSocket = ({
 
     close(): void {
       if (!this.isLive()) return;
+      this.gate?.close();
       const connecting = this.phase === 'connecting';
       this.phase = 'closed';
       if (connecting) registry.noteFailed(this.url, this, now());
@@ -80,12 +92,14 @@ export const createManagedWebSocket = ({
 
     abandon(): void {
       if (!this.isLive()) return;
+      this.gate?.close();
       this.phase = 'abandoned';
       this.socket?.close();
     }
 
     private handleBlocked(): void {
       if (this.phase !== 'connecting') return;
+      this.gate?.close();
       this.phase = 'closed';
       this.onerror?.(new Event('error'));
     }
@@ -102,6 +116,7 @@ export const createManagedWebSocket = ({
 
     private handleError(ev: Event): void {
       if (this.phase === 'closed' || this.phase === 'abandoned') return;
+      this.gate?.close();
       const connecting = this.phase === 'connecting';
       this.phase = 'closed';
       if (connecting) registry.noteFailed(this.url, this, now());
@@ -112,6 +127,8 @@ export const createManagedWebSocket = ({
 
     private handleClose(ev: Event): void {
       if (this.phase === 'closed' || this.phase === 'abandoned') return;
+      // Flush messages that were ready before the close, in order, first.
+      this.gate?.close();
       const connecting = this.phase === 'connecting';
       this.phase = 'closed';
       if (connecting) registry.noteFailed(this.url, this, now());
@@ -121,7 +138,8 @@ export const createManagedWebSocket = ({
 
     private handleMessage(ev: MessageEvent): void {
       if (this.phase !== 'open') return;
-      this.onmessage?.(ev);
+      if (this.gate != null) this.gate.handleMessage(ev);
+      else this.onmessage?.(ev);
     }
   };
 };

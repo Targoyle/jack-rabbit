@@ -2,9 +2,9 @@ import { createRoot, createSignal } from 'solid-js';
 
 import { type AbstractRelay } from 'nostr-tools/abstract-relay';
 import { normalizeURL } from 'nostr-tools/utils';
-import { setNostrWasm, verifyEvent } from 'nostr-tools/wasm';
-import { initNostrWasm } from 'nostr-wasm';
+import { initNostrWasm, type Nostr } from 'nostr-wasm';
 
+import { EventVerification } from '@/nostr/pool/eventVerification';
 import { ManagedPool } from '@/nostr/pool/managedPool';
 import { createManagedWebSocket } from '@/nostr/pool/managedWebSocket';
 import { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
@@ -15,17 +15,33 @@ class Pool extends ManagedPool {
   }
 }
 
+// Signature verification runs in workers (see pool/eventVerification.ts).
+// The main-thread nostr-wasm instance stays as the synchronous fallback for
+// when no worker can check an event.
+let mainThreadNostrWasm: Nostr | undefined;
 initNostrWasm()
-  .then(setNostrWasm)
+  .then((nw) => {
+    mainThreadNostrWasm = nw;
+  })
   .catch((err) => console.error(err));
 
 const createPool = () => {
   const registry = new RelaySocketRegistry();
   const onlineTarget = typeof window === 'undefined' ? undefined : window;
+  const verification = new EventVerification({
+    mainThreadVerifier: () => {
+      const nw = mainThreadNostrWasm;
+      return nw == null ? undefined : (event) => nw.verifyEvent(event);
+    },
+  });
   // This listens to `online` first, so the pool below retries without the old backoff.
-  const ManagedWebSocket = createManagedWebSocket({ registry, onlineTarget });
+  const ManagedWebSocket = createManagedWebSocket({
+    registry,
+    onlineTarget,
+    createMessageGate: (deliver) => verification.createGate(deliver),
+  });
   const newPool = new Pool({
-    verifyEvent,
+    verifyEvent: verification.verifyEvent,
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
     onlineTarget,
   });
