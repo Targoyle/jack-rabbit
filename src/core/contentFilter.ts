@@ -83,6 +83,20 @@ export const ContentFilterSchema: z.ZodSchema<ContentFilter> = z.union([
   ContentFilterRegexSchema,
 ]);
 
+const regexCache = new Map<string, RegExp>();
+
+const cachedRegExp = (regex: string, flag: string): RegExp => {
+  const key = `${flag}\0${regex}`;
+  let cached = regexCache.get(key);
+  if (cached == null) {
+    if (regexCache.size >= 128) regexCache.clear();
+    cached = new RegExp(regex, flag);
+    regexCache.set(key, cached);
+  }
+  cached.lastIndex = 0;
+  return cached;
+};
+
 export const applyContentFilter =
   (filter: ContentFilter) =>
   (content: string): boolean => {
@@ -96,7 +110,7 @@ export const applyContentFilter =
       case 'Text':
         return content.includes(filter.text);
       case 'Regex':
-        return new RegExp(filter.regex, filter.flag).test(content);
+        return cachedRegExp(filter.regex, filter.flag).test(content);
       default:
         console.error('unsupported content filter type');
         break;
