@@ -4,6 +4,7 @@ import BasicModal from '@/components/modal/BasicModal';
 import SafeLink from '@/components/utils/SafeLink';
 import FeedbackDialog from '@/fork/feedback/FeedbackDialog';
 import { commit, repositoryUrl, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
+import WasmTierLabel from '@/fork/WasmTierLabel';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
 import resolveAsset from '@/utils/resolveAsset';
@@ -72,6 +73,7 @@ const About: Component<AboutProps> = (props) => {
             </SafeLink>
             , modified since 2026-12-21.
           </p>
+          <WasmTierLabel />
         </div>
 
         <div class="my-4 flex justify-center gap-3">
