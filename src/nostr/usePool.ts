@@ -25,8 +25,11 @@ initNostrWasm()
   })
   .catch((err) => console.error(err));
 
+/** Outside the pool so that the bug report can read its bookkeeping. */
+export const relaySocketRegistry = new RelaySocketRegistry();
+
 const createPool = () => {
-  const registry = new RelaySocketRegistry();
+  const registry = relaySocketRegistry;
   const onlineTarget = typeof window === 'undefined' ? undefined : window;
   const verification = new EventVerification({
     mainThreadVerifier: () => {

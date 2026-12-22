@@ -1,7 +1,8 @@
-import { type Component, createResource, For, Show } from 'solid-js';
+import { type Component, createResource, createSignal, For, Show } from 'solid-js';
 
 import BasicModal from '@/components/modal/BasicModal';
 import SafeLink from '@/components/utils/SafeLink';
+import FeedbackDialog from '@/fork/feedback/FeedbackDialog';
 import { commit, repositoryUrl, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -42,6 +43,7 @@ const About: Component<AboutProps> = (props) => {
   const { showProfile } = useModalState();
 
   const [packageInfo] = createResource(fetchPackageInfo);
+  const [showFeedback, setShowFeedback] = createSignal(false);
 
   return (
     <BasicModal onClose={props.onClose}>
@@ -79,7 +81,17 @@ const About: Component<AboutProps> = (props) => {
           >
             {i18n.t('about.sourceCode')}
           </SafeLink>
+          <button
+            type="button"
+            class="rounded-sm border-2 border-primary px-4 py-2 font-bold text-primary hover:border-primary-hover hover:text-primary-hover"
+            onClick={() => setShowFeedback(true)}
+          >
+            {i18n.t('about.bugReport')}
+          </button>
         </div>
+        <Show when={showFeedback()}>
+          <FeedbackDialog onClose={() => setShowFeedback(false)} />
+        </Show>
 
         <h2 class="my-4 text-xl font-bold">{i18n.t('about.termOfService')}</h2>
 

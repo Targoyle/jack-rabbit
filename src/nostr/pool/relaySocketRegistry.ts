@@ -20,6 +20,18 @@ type RelayEntry = {
   nextAttemptAt: number;
 };
 
+/** A read-only copy of what the registry knows about one relay. */
+export type RelaySnapshot = {
+  url: string;
+  /** The tracked socket is still CONNECTING or OPEN. */
+  live: boolean;
+  /** The relay stopped waiting for the socket, but its handshake is still running. */
+  released: boolean;
+  failureCount: number;
+  /** Time until a new attempt is allowed. 0 if it is allowed now. */
+  retryInMs: number;
+};
+
 /**
  * Per-relay-URL bookkeeping for live sockets and connection backoff.
  * It has no timers and no sockets, so it can be tested with plain numbers.
@@ -147,5 +159,16 @@ export class RelaySocketRegistry {
 
   current(url: string): TrackedSocket | null {
     return this.entries.get(url)?.current ?? null;
+  }
+
+  /** Every relay the registry has seen, for diagnostics. */
+  snapshot(now: number): RelaySnapshot[] {
+    return [...this.entries].map(([url, { current, failureCount, nextAttemptAt }]) => ({
+      url,
+      live: current?.isLive() === true,
+      released: current?.isReleased() === true,
+      failureCount,
+      retryInMs: Math.max(0, nextAttemptAt - now),
+    }));
   }
 }

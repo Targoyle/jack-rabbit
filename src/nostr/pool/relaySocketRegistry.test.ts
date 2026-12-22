@@ -160,6 +160,31 @@ describe('RelaySocketRegistry', () => {
     expect(registry.nextAttemptAt(URL)).toBe(0);
   });
 
+  it('takes a snapshot of every relay without changing it', () => {
+    const registry = new RelaySocketRegistry();
+    const slow = createSocket();
+    const failed = createSocket();
+    registry.admit(URL, slow.socket, 0);
+    slow.socket.release();
+    registry.admit('wss://other.example/', failed.socket, 0);
+    registry.noteFailed('wss://other.example/', failed.socket, 1_000);
+
+    expect(registry.snapshot(1_500)).toEqual([
+      { url: URL, live: true, released: true, failureCount: 0, retryInMs: 0 },
+      {
+        url: 'wss://other.example/',
+        live: false,
+        released: false,
+        failureCount: 1,
+        retryInMs: 1_500,
+      },
+    ]);
+    // The wait is over, and never reported as negative.
+    expect(registry.snapshot(10_000)[1].retryInMs).toBe(0);
+    expect(registry.current(URL)).toBe(slow.socket);
+    expect(slow.socket.abandon).not.toHaveBeenCalled();
+  });
+
   it('ignores a close from a socket that is no longer current', () => {
     const registry = new RelaySocketRegistry();
     const first = createSocket();
