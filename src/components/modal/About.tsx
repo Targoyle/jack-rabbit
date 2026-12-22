@@ -3,7 +3,7 @@ import { type Component, createResource, createSignal, For, Show } from 'solid-j
 import BasicModal from '@/components/modal/BasicModal';
 import SafeLink from '@/components/utils/SafeLink';
 import FeedbackDialog from '@/fork/feedback/FeedbackDialog';
-import { commit, repositoryUrl, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
+import { commit, forkAuthorPubkey, repositoryUrl, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
 import WasmTierLabel from '@/fork/WasmTierLabel';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -114,7 +114,15 @@ const About: Component<AboutProps> = (props) => {
             Rabbit contributors
           </SafeLink>
           <br />
-          Modifications copyright &copy; 2026 Targoyle and{' '}
+          Modifications copyright &copy; 2026{' '}
+          <button
+            type="button"
+            class="inline text-link underline"
+            onClick={() => showProfile(forkAuthorPubkey)}
+          >
+            Targoyle
+          </button>{' '}
+          and{' '}
           <SafeLink class="text-link underline" href={repositoryUrl}>
             JackRabbit contributors
           </SafeLink>
