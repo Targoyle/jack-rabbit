@@ -11,6 +11,7 @@ import { ManagedPool, type ManagedPoolOptions } from '@/nostr/pool/managedPool';
 import { createManagedWebSocket } from '@/nostr/pool/managedWebSocket';
 import { CLOCK_CHECK_MS, PageLifecycle } from '@/nostr/pool/pageLifecycle';
 import { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
+import { UNUSED_RELAY_CLOSE_MS } from '@/nostr/pool/relayUsage';
 import { PROBE_BUFFERED_EVENTS_MS, PROBE_TIMEOUT_MS } from '@/nostr/pool/socketProbe';
 
 const RELAY_A = 'wss://a.example/';
@@ -696,5 +697,254 @@ describe('when the page comes back', () => {
       { closed: 0, probed: 1, unanswered: 0 },
       { closed: 0, probed: 1, unanswered: 0 },
     ]);
+  });
+});
+
+describe('relays that are not to be kept', () => {
+  const sockets = (url: string) => FakeWebSocket.instances.filter((ws) => ws.url === url);
+
+  beforeEach(() => {
+    FakeWebSocket.instances = [];
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('disconnects a relay removed from the settings, and only that one', async () => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A, RELAY_B]);
+    const before = pool.subscribeMany([RELAY_A, RELAY_B], FILTERS, {});
+    latest(RELAY_A).open();
+    latest(RELAY_B).open();
+    await settle();
+
+    // The columns subscribe again without the removed relay.
+    pool.keepRelays([RELAY_B]);
+    before.close();
+    pool.subscribeMany([RELAY_B], FILTERS, {});
+    await advance(UNUSED_RELAY_CLOSE_MS - 1);
+    expect(latest(RELAY_A).closed).toBe(false);
+    await advance(1);
+
+    expect(latest(RELAY_A).closed).toBe(true);
+    expect([...pool.listConnectionStatus()]).toEqual([[RELAY_B, true]]);
+    await advance(600_000);
+    expect(sockets(RELAY_A)).toHaveLength(1);
+    expect(sockets(RELAY_B)).toHaveLength(1);
+    expect(latest(RELAY_B).closed).toBe(false);
+  });
+
+  it('keeps an unused relay that is still in the settings', async () => {
+    const pool = createTestPool();
+    pool.keepRelays(['a.example']);
+    const connecting = pool.ensureRelay(RELAY_A);
+    latest(RELAY_A).open();
+    await connecting;
+
+    await advance(600_000);
+
+    expect(latest(RELAY_A).closed).toBe(false);
+  });
+
+  it('keeps a relay that another subscription uses, until that one ends', async () => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A]);
+    const home = pool.subscribeMany([RELAY_A], FILTERS, {});
+    // A column with its own list of relays.
+    const received: string[] = [];
+    const column = pool.subscribeMany([RELAY_A], FILTERS, {
+      onevent: (event) => received.push(event.content),
+    });
+    latest(RELAY_A).open();
+    await settle();
+
+    pool.keepRelays([]);
+    home.close();
+    await advance(600_000);
+    expect(latest(RELAY_A).closed).toBe(false);
+
+    // It is also still reconnected, and not given up while it waits for that.
+    latest(RELAY_A).close();
+    await advance(FIRST_RECONNECT_MS);
+    latest(RELAY_A).open();
+    await advance(600_000);
+    expect(sockets(RELAY_A)).toHaveLength(2);
+    sendToAll(latest(RELAY_A), noteEvent('1'));
+    await settle();
+    expect(received).toEqual(['1']);
+
+    column.close();
+    await advance(UNUSED_RELAY_CLOSE_MS);
+    expect(latest(RELAY_A).closed).toBe(true);
+    await advance(600_000);
+    expect(sockets(RELAY_A)).toHaveLength(2);
+  });
+
+  it.each([
+    ['finishes', 3_000],
+    ['finishes after its attempt timed out', CONNECTION_TIMEOUT_MS + 3_000],
+    ['never finishes', undefined],
+  ])('ends a connection whose handshake %s after the removal', async (_name, openAfterMs) => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A]);
+    const sub = pool.subscribeMany([RELAY_A], FILTERS, {});
+    await advance(1_000);
+
+    pool.keepRelays([]);
+    sub.close();
+    if (openAfterMs != null) {
+      await advance(openAfterMs - 1_000);
+      latest(RELAY_A).open();
+    }
+    await advance(600_000);
+
+    expect(sockets(RELAY_A)).toHaveLength(1);
+    expect(latest(RELAY_A).closed).toBe(true);
+    expect([...pool.listConnectionStatus()]).toEqual([]);
+  });
+
+  it('gives up a relay removed while it waits for the next attempt', async () => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A]);
+    const sub = pool.subscribeMany([RELAY_A], FILTERS, {});
+    for (let i = 0; i < 600 && sockets(RELAY_A).length < 4; i += 1) {
+      latest(RELAY_A).fail();
+      await advance(1_000);
+    }
+    latest(RELAY_A).fail();
+    await settle();
+
+    pool.keepRelays([]);
+    sub.close();
+    await advance(600_000);
+
+    expect(sockets(RELAY_A)).toHaveLength(4);
+    expect([...pool.listConnectionStatus()]).toEqual([]);
+  });
+
+  it('uses the same socket if the relay is added back at once', async () => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A]);
+    const before = pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+
+    pool.keepRelays([]);
+    before.close();
+    await advance(UNUSED_RELAY_CLOSE_MS - 1);
+    pool.keepRelays([RELAY_A]);
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    await advance(600_000);
+
+    expect(sockets(RELAY_A)).toHaveLength(1);
+    expect(latest(RELAY_A).closed).toBe(false);
+  });
+
+  it('connects to a relay that is added back later', async () => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A]);
+    const before = pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+    pool.keepRelays([]);
+    before.close();
+    await advance(60_000);
+
+    pool.keepRelays([RELAY_A]);
+    const received: string[] = [];
+    pool.subscribeMany([RELAY_A], FILTERS, { onevent: (event) => received.push(event.content) });
+    expect(sockets(RELAY_A)).toHaveLength(2);
+    latest(RELAY_A).open();
+    await settle();
+    sendToAll(latest(RELAY_A), noteEvent('1'));
+    await advance(600_000);
+
+    expect(received).toEqual(['1']);
+    expect(latest(RELAY_A).closed).toBe(false);
+    // And it is reconnected like any other.
+    latest(RELAY_A).close();
+    await advance(FIRST_RECONNECT_MS);
+    expect(sockets(RELAY_A)).toHaveLength(3);
+  });
+
+  it('starts over with a relay that is added back during a long wait', async () => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A]);
+    const before = pool.subscribeMany([RELAY_A], FILTERS, {});
+    // Refused connections, until the wait after the last one is near its cap.
+    const count = 7;
+    for (let i = 0; i < 600 && sockets(RELAY_A).length < count; i += 1) {
+      latest(RELAY_A).fail();
+      await advance(1_000);
+    }
+    latest(RELAY_A).fail();
+    pool.keepRelays([]);
+    before.close();
+    await advance(UNUSED_RELAY_CLOSE_MS);
+    expect(sockets(RELAY_A)).toHaveLength(count);
+
+    pool.keepRelays([RELAY_A]);
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    expect(sockets(RELAY_A)).toHaveLength(count + 1);
+    // The next waits are short again, too.
+    latest(RELAY_A).fail();
+    await advance(10_000);
+    expect(sockets(RELAY_A)).toHaveLength(count + 2);
+  });
+
+  it('lets a publish finish that was under way', async () => {
+    const pool = createTestPool();
+    pool.keepRelays([RELAY_A]);
+    const connecting = pool.ensureRelay(RELAY_A);
+    pool.keepRelays([]);
+    await advance(4_000);
+    latest(RELAY_A).open();
+    const relay = await connecting;
+    const event = noteEvent('1');
+    const publishing = relay.publish(event);
+
+    // Just before nostr-tools would give up.
+    await advance(relay.publishTimeout - 100);
+    latest(RELAY_A).receive(JSON.stringify(['OK', event.id, true, 'saved']));
+    await expect(publishing).resolves.toBe('saved');
+
+    await advance(UNUSED_RELAY_CLOSE_MS);
+    expect(latest(RELAY_A).closed).toBe(true);
+  });
+
+  it('neither probes nor reconnects a disconnected relay when the page comes back', async () => {
+    const documentTarget = Object.assign(new EventTarget(), {
+      visibilityState: 'visible' as DocumentVisibilityState,
+    });
+    const windowTarget = new EventTarget();
+    const results: ConnectionCheckResult[] = [];
+    const pool = createTestPool(windowTarget, {
+      pageLifecycle: new PageLifecycle({ windowTarget, documentTarget }),
+      onConnectionCheck: (result) => results.push(result),
+    });
+    pool.keepRelays([RELAY_A]);
+    const sub = pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+    pool.keepRelays([]);
+    sub.close();
+
+    // Unused, but still open: the check may look at it, and must not bring it back.
+    documentTarget.dispatchEvent(new Event('resume'));
+    await advance(UNUSED_RELAY_CLOSE_MS);
+    expect(latest(RELAY_A).closed).toBe(true);
+    const sent = latest(RELAY_A).sent.length;
+
+    await advance(CHECK_INTERVAL_MS);
+    documentTarget.dispatchEvent(new Event('resume'));
+    await advance(600_000);
+
+    expect(latest(RELAY_A).sent).toHaveLength(sent);
+    expect(sockets(RELAY_A)).toHaveLength(1);
+    expect(results.at(-1)).toEqual({ closed: 0, probed: 0, unanswered: 0 });
   });
 });

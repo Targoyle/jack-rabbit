@@ -1,9 +1,10 @@
-import { createRoot, createSignal } from 'solid-js';
+import { createEffect, createRoot, createSignal } from 'solid-js';
 
 import { type AbstractRelay } from 'nostr-tools/abstract-relay';
 import { normalizeURL } from 'nostr-tools/utils';
 import { initNostrWasm, type Nostr } from 'nostr-wasm';
 
+import useConfig from '@/core/useConfig';
 import { lifecycleLog } from '@/fork/feedback/lifecycleLog';
 import { EventVerification } from '@/nostr/pool/eventVerification';
 import { ManagedPool } from '@/nostr/pool/managedPool';
@@ -58,6 +59,12 @@ const createPool = () => {
 };
 
 const [pool] = createRoot(() => createSignal<Pool>(createPool()));
+
+// Other relays, such as those removed from the settings, are disconnected when unused.
+createRoot(() => {
+  const { config } = useConfig();
+  createEffect(() => pool().keepRelays(config().relayUrls));
+});
 
 const usePool = () => pool;
 

@@ -10,7 +10,8 @@ import { normalizeURL } from 'nostr-tools/utils';
 
 import { ConnectionChecker, type ConnectionCheckResult } from '@/nostr/pool/connectionChecker';
 import { RelayReconnector } from '@/nostr/pool/relayReconnector';
-import { subscribeResumably } from '@/nostr/pool/resumableSubscription';
+import { RelayUsage } from '@/nostr/pool/relayUsage';
+import { normalizeRelays, subscribeResumably } from '@/nostr/pool/resumableSubscription';
 
 import type { PageLifecycle } from '@/nostr/pool/pageLifecycle';
 import type { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
@@ -29,10 +30,13 @@ export type ManagedPoolOptions = AbstractPoolConstructorOptions & {
 /**
  * A pool that keeps track of the socket of a connection attempt that timed out,
  * that reconnects and resumes subscriptions when a relay drops the connection,
- * and that checks the connections when the page comes back.
+ * that checks the connections when the page comes back, and that disconnects
+ * the relays that are no longer needed.
  */
 export class ManagedPool extends AbstractSimplePool {
   private readonly reconnector = new RelayReconnector((url) => this.ensureRelay(url));
+
+  private readonly usage = new RelayUsage((url) => this.disconnect(url));
 
   private readonly registry: RelaySocketRegistry;
 
@@ -58,25 +62,37 @@ export class ManagedPool extends AbstractSimplePool {
     pageLifecycle?.subscribe((event) => checker.handle(event));
   }
 
+  override async ensureRelay(
+    url: string,
+    params?: { connectionTimeout?: number },
+  ): Promise<AbstractRelay> {
+    const relayUrl = normalizeURL(url);
+    const endUse = this.usage.use(relayUrl);
+    try {
+      return await this.connect(relayUrl, params);
+    } finally {
+      endUse();
+    }
+  }
+
   /**
    * nostr-tools' relay clears its connection promise on timeout but leaves the
    * WebSocket open, so every retry used to add one more socket. Here the socket
    * is released instead: it may still finish its handshake, within a limit, and
    * no other socket is opened for the relay in the meantime.
    */
-  override async ensureRelay(
+  private async connect(
     url: string,
     params?: { connectionTimeout?: number },
   ): Promise<AbstractRelay> {
-    const relayUrl = normalizeURL(url);
     // nostr-tools' relay keeps a rejected connection promise until its timeout
     // passes. A refused attempt must not leave one, or the relay could not take
     // a socket that opens in the meantime.
-    if (this.registry.isWaiting(relayUrl, Date.now())) throw new Error('websocket error');
+    if (this.registry.isWaiting(url, Date.now())) throw new Error('websocket error');
 
     const connecting = super.ensureRelay(url, params);
     // The socket is created synchronously, so this is the one of this attempt.
-    const socket = this.registry.current(relayUrl);
+    const socket = this.registry.current(url);
     let relay: AbstractRelay;
     try {
       relay = await connecting;
@@ -84,8 +100,16 @@ export class ManagedPool extends AbstractSimplePool {
       socket?.release();
       throw err;
     }
-    this.reconnector.noteConnected(relayUrl);
+    this.reconnector.noteConnected(url);
     return relay;
+  }
+
+  /**
+   * The relays that stay connected whether they are used or not, usually those of
+   * the settings. Any other relay is disconnected some time after its last use.
+   */
+  keepRelays(relays: string[]): void {
+    this.usage.keep(normalizeRelays(relays));
   }
 
   override subscribeMany(
@@ -99,6 +123,18 @@ export class ManagedPool extends AbstractSimplePool {
       subscribe: (url, relayParams) => super.subscribeMany([url], filters, relayParams),
       isConnected: (url) => this.relays.get(url)?.connected ?? false,
       waitForConnection: (url, callback) => this.reconnector.waitForConnection(url, callback),
+      use: (url) => this.usage.use(url),
     });
+  }
+
+  /**
+   * nostr-tools' relay cannot connect again after `close()`, so the pool forgets
+   * it as well. The next use starts over with a new one, without a retry wait.
+   */
+  private disconnect(url: string): void {
+    this.relays.get(url)?.close();
+    this.relays.delete(url);
+    this.reconnector.forget(url);
+    this.registry.forget(url);
   }
 }

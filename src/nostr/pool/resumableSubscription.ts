@@ -9,9 +9,12 @@ export type ResumableSubscriptionOptions = {
   isConnected: (url: string) => boolean;
   /** Runs the callback on the next connection. Returns a function that cancels it. */
   waitForConnection: (url: string, callback: () => void) => () => void;
+  /** Marks the relay as in use until the returned function is called. */
+  use: (url: string) => () => void;
 };
 
-const normalizeRelays = (relays: string[]): string[] => {
+/** Without duplicates and invalid URLs. */
+export const normalizeRelays = (relays: string[]): string[] => {
   const urls = relays.flatMap((relay) => {
     try {
       return [normalizeURL(relay)];
@@ -36,6 +39,7 @@ export const subscribeResumably = ({
   subscribe,
   isConnected,
   waitForConnection,
+  use,
 }: ResumableSubscriptionOptions): SubCloser => {
   const urls = normalizeRelays(relays);
   const knownIds = new Set<string>();
@@ -43,6 +47,7 @@ export const subscribeResumably = ({
   const ended = new Map<string, string>();
   /** How to stop what is going on for each relay: a subscription or a wait. */
   const stops = new Map<string, () => void>();
+  const releases = new Map<string, () => void>();
   let closedByCaller = false;
 
   // A relay replays stored events after each reconnection, so this outlives them.
@@ -63,6 +68,7 @@ export const subscribeResumably = ({
     if (ended.has(url)) return;
     ended.set(url, reason);
     stops.delete(url);
+    releases.get(url)?.();
     if (ended.size === urls.length) params.onclose?.([...ended.values()]);
   };
 
@@ -88,7 +94,10 @@ export const subscribeResumably = ({
     stops.set(url, () => subscription.close());
   };
 
-  urls.forEach(start);
+  urls.forEach((url) => {
+    releases.set(url, use(url));
+    start(url);
+  });
 
   return {
     close: () => {

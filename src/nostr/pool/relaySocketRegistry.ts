@@ -164,6 +164,12 @@ export class RelaySocketRegistry {
     });
   }
 
+  /** Drops what is known about a relay, along with a socket that is left. */
+  forget(url: string): void {
+    this.entries.get(url)?.current?.abandon();
+    this.entries.delete(url);
+  }
+
   failureCount(url: string): number {
     return this.entries.get(url)?.failureCount ?? 0;
   }

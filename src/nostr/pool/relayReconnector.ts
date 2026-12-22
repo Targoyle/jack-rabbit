@@ -75,6 +75,12 @@ export class RelayReconnector {
     return wanted;
   }
 
+  /** Drops what is known about a relay that nobody waits for. */
+  forget(url: string): void {
+    clearTimeout(this.states.get(url)?.timer);
+    this.states.delete(url);
+  }
+
   private schedule(url: string, state: RelayState): void {
     if (state.timer != null) return;
     if (state.connectedAt != null && Date.now() - state.connectedAt >= STABLE_CONNECTION_MS) {
