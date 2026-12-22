@@ -81,7 +81,7 @@ const Hello: Component = () => {
         */}
         <div class="grid *:col-start-1 *:row-start-1">
           <Show when={signerStatus() === 'checking'}>
-            <p>{i18n.t('hello.signerChecking')}</p>
+            <p class="place-self-center text-center">{i18n.t('hello.signerChecking')}</p>
           </Show>
           <div classList={{ invisible: signerStatus() !== 'unavailable' }}>
             <h2 class="font-bold">{i18n.t('fork.signer.extensionNotFound')}</h2>
