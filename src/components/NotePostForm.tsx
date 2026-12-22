@@ -494,7 +494,7 @@ const NotePostForm: Component<NotePostFormProps> = (props) => {
           type="file"
           hidden
           name="image"
-          accept="image/jpeg,image/png,image/gif,image/webp"
+          accept="image/jpeg,image/png,image/gif,image/webp,video/*,audio/*"
           onChange={handleChangeFile}
         />
       </form>
