@@ -296,7 +296,7 @@ const SideBar: Component = () => {
             }
           >
             <button
-              class="absolute bottom-0 left-[50vw] -translate-x-1/2 p-4"
+              class="absolute bottom-[env(safe-area-inset-bottom)] left-[50vw] -translate-x-1/2 p-4"
               type="button"
               onClick={handleClickOpenForm}
             >
@@ -354,7 +354,7 @@ const SideBar: Component = () => {
         }
       >
         <div
-          class="bottom-0 left-20 z-10 w-[calc(100vw-8rem)] rounded-md border-t border-border bg-r-sidebar px-2 pt-2 shadow-sm"
+          class="bottom-[env(safe-area-inset-bottom)] left-20 z-10 w-[calc(100vw-8rem)] rounded-md border-t border-border bg-r-sidebar px-2 pt-2 shadow-sm"
           classList={{
             absolute: formOpened() || config().keepOpenPostForm,
             hidden: !(formOpened() || config().keepOpenPostForm),
