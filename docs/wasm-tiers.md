@@ -127,6 +127,19 @@ wasm に移すなら、複数件をまとめて渡せる形にする。本文解
 機能検出（`detectCapabilities()` の `webgpu`）はすでにあるので、
 まとめて処理できる件数が増えた時点で、検出結果を見て使う処理を足せる。
 
+## 秘密鍵での署名
+
+秘密鍵でのログイン（`docs/local-signer.md`）のために、`crates/core/src/signer.rs` に BIP-340 の署名と、NIP-04 の暗号化と復号を足した。
+wasm が公開する関数は `signerLogin`、`signerPublicKey`、`signerLogout`、`signerSign`、`signerNip04Encrypt`、`signerNip04Decrypt` の 6 つで、署名用の Worker（`src/nostr/signer/signerWorker.ts`）だけが呼ぶ。
+ブラウザに残った古い wasm にはこれらが無いので、`src/wasm/loader.ts` の `hasSignerExports` で確認してから使う。無ければ JavaScript の実装（nostr-tools）で動く。
+
+2026-12-22 の計測では、署名も NIP-04 の暗号化も、wasm は JavaScript の 12 分の 1 から 20 分の 1 の時間で終わった。
+階層による差は、計測誤差の範囲だった。数値は `docs/local-signer.md` の「計測」にある。
+
+この追加で、wasm は 1 階層あたり約 61 KB から約 217〜227 KB になった（gzip で約 27 KB から約 82〜85 KB）。
+メインスレッドも投稿の本文の解析に同じファイルを読むので、秘密鍵を使わない利用者の取得量も増えている。
+署名を別のクレートに分けて、署名用の Worker だけが読むようにすれば戻せる。まだ分けていない。
+
 ## 署名検証の Worker 化
 
 2026-12-22 に実装した。nostr-tools の `verifyEvent` は同期呼び出しで、リレーのメッセージ処理の中で

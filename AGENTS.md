@@ -56,24 +56,27 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 
 ## 地図
 
-| 場所              | 中身                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `src/`            | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面                                          |
-| `src/wasm/`       | フォークで足した、wasm の読み込みと機能検出                                                                        |
-| `src/fork/`       | フォークで足した、名前やソースのリンクなどの情報                                                                   |
-| `src/nostr/pool/` | フォークで足した、リレーへの接続の管理と署名検証の Worker 化                                                       |
-| `crates/core/`    | wasm にする Rust のクレート（`jack-rabbit-core`）                                                                  |
-| `scripts/`        | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs`、`buildSite.mjs`、`rustLicenses.mjs`、計測用 2 本 |
-| `tools/`          | 開発用の Python スクリプト（uv）                                                                                   |
-| `public/wasm/`    | wasm の生成物（git 管理外）                                                                                        |
-| `docs/`           | 手順と参照情報（下の索引）                                                                                         |
-| `HANDOFF.md`      | 今の状態と次の一手                                                                                                 |
+| 場所                | 中身                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`              | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面                                                          |
+| `src/wasm/`         | フォークで足した、wasm の読み込みと機能検出                                                                                        |
+| `src/fork/`         | フォークで足した、名前やソースのリンクなどの情報。文言（`locales/`）、バグ報告（`feedback/`）、秘密鍵のログインの画面（`signer/`） |
+| `src/nostr/pool/`   | フォークで足した、リレーへの接続の管理と署名検証の Worker 化                                                                       |
+| `src/nostr/signer/` | フォークで足した、署名の切り替え（NIP-07 と、秘密鍵を持つ Worker）                                                                 |
+| `crates/core/`      | wasm にする Rust のクレート（`jack-rabbit-core`）                                                                                  |
+| `scripts/`          | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs`、`buildSite.mjs`、`rustLicenses.mjs`、計測用 2 本                 |
+| `tools/`            | 開発用の Python スクリプト（uv）                                                                                                   |
+| `public/wasm/`      | wasm の生成物（git 管理外）                                                                                                        |
+| `docs/`             | 手順と参照情報（下の索引）                                                                                                         |
+| `HANDOFF.md`        | 今の状態と次の一手                                                                                                                 |
 
 ### 索引
 
 - `docs/setup.md`：環境の作り方、プロジェクトの外に残るキャッシュ、pre-commit フック
 - `docs/wasm-tiers.md`：wasm の階層、機能検出、スレッドと WebGPU の前提、処理を足す手順
 - `docs/websocket-exhaustion.md`：WebSocket がつながらなくなる問題の原因と対策
+- `docs/local-signer.md`：秘密鍵でのログインの仕組み、秘密鍵がある場所、防げることと防げないこと
+- `docs/feedback.md`：バグ報告で送る内容と、受け取るサーバーの仕様
 - `docs/upstream-sync.md`：上流の取り込み方と、フォークが変更した上流のファイルの一覧
 - `docs/licensing/README.md`：ライセンス調査の結論、許可リスト、未決事項
 
