@@ -2,7 +2,7 @@ import { type Component, createResource, For, Show } from 'solid-js';
 
 import BasicModal from '@/components/modal/BasicModal';
 import SafeLink from '@/components/utils/SafeLink';
-import { commit, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
+import { commit, repositoryUrl, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
 import resolveAsset from '@/utils/resolveAsset';
@@ -100,7 +100,10 @@ const About: Component<AboutProps> = (props) => {
             Rabbit contributors
           </SafeLink>
           <br />
-          Modifications copyright &copy; 2026 Targoyle and JackRabbit contributors
+          Modifications copyright &copy; 2026 Targoyle and{' '}
+          <SafeLink class="text-link underline" href={repositoryUrl}>
+            JackRabbit contributors
+          </SafeLink>
         </p>
 
         <pre class="max-h-96 overflow-auto rounded-sm bg-bg-tertiary p-2 text-sm">

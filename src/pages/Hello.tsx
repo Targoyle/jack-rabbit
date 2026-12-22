@@ -4,7 +4,7 @@ import { useNavigate } from '@solidjs/router';
 
 import SignerExtensions from '@/components/SignerExtensions';
 import SafeLink from '@/components/utils/SafeLink';
-import { sourceUrl, upstreamUrl } from '@/fork/forkInfo';
+import { repositoryUrl, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
 import usePersistStatus from '@/hooks/usePersistStatus';
 import { useTranslation } from '@/i18n/useTranslation';
 import resolveAsset from '@/utils/resolveAsset';
@@ -110,7 +110,10 @@ const Hello: Component = () => {
         </SafeLink>
       </p>
       <p class="mt-1 text-xs text-fg-secondary">
-        Modifications copyright &copy; 2026 Targoyle and JackRabbit contributors
+        Modifications copyright &copy; 2026 Targoyle and{' '}
+        <SafeLink class="underline hover:text-fg-tertiary" href={repositoryUrl}>
+          JackRabbit contributors
+        </SafeLink>
       </p>
       <p class="mt-1 text-xs text-fg-secondary">
         <SafeLink class="underline hover:text-fg-tertiary" href={sourceUrl}>
