@@ -4,6 +4,7 @@ import { useNavigate, useParams } from '@solidjs/router';
 
 import GlobalModal from '@/components/modal/GlobalModal';
 import SideBar from '@/components/SideBar';
+import UpdateNotice from '@/fork/update/UpdateNotice';
 import useModalState from '@/hooks/useModalState';
 import decodeNip19 from '@/nostr/decodeNip19';
 
@@ -48,6 +49,7 @@ const Permalink = () => {
     <div class="sticky top-0 flex h-dvh w-screen touch-manipulation flex-row overflow-hidden bg-bg pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)]">
       <SideBar />
       <GlobalModal />
+      <UpdateNotice />
     </div>
   );
 };

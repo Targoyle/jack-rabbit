@@ -4,6 +4,7 @@ import Columns from '@/components/column/Columns';
 import GlobalModal from '@/components/modal/GlobalModal';
 import SideBar from '@/components/SideBar';
 import useConfig from '@/core/useConfig';
+import UpdateNotice from '@/fork/update/UpdateNotice';
 import { useMountShortcutKeys } from '@/hooks/useShortcutKeys';
 import usePool from '@/nostr/usePool';
 import usePubkey from '@/nostr/usePubkey';
@@ -52,6 +53,7 @@ const Home: Component = () => {
       <SideBar />
       <Columns />
       <GlobalModal />
+      <UpdateNotice />
     </div>
   );
 };
