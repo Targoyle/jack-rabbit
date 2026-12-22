@@ -19,7 +19,7 @@ A nostr client like TweetDeck made with SolidJS.
 
 Copyright (C) 2023, 2024 Shusui Moyatani and [Rabbit contributors](https://github.com/syusui-s/rabbit/graphs/contributors)
 
-Modifications copyright (C) 2026 JackRabbit contributors
+Modifications copyright (C) 2026 Targoyle and JackRabbit contributors
 
 AGPL-3.0-or-later
 

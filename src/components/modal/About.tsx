@@ -100,7 +100,7 @@ const About: Component<AboutProps> = (props) => {
             Rabbit contributors
           </SafeLink>
           <br />
-          Modifications copyright &copy; 2026 JackRabbit contributors
+          Modifications copyright &copy; 2026 Targoyle and JackRabbit contributors
         </p>
 
         <pre class="max-h-96 overflow-auto rounded-sm bg-bg-tertiary p-2 text-sm">

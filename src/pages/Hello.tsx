@@ -110,7 +110,7 @@ const Hello: Component = () => {
         </SafeLink>
       </p>
       <p class="mt-1 text-xs text-fg-secondary">
-        Modifications copyright &copy; 2026 JackRabbit contributors
+        Modifications copyright &copy; 2026 Targoyle and JackRabbit contributors
       </p>
       <p class="mt-1 text-xs text-fg-secondary">
         <SafeLink class="underline hover:text-fg-tertiary" href={sourceUrl}>
