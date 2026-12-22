@@ -132,20 +132,26 @@ const About: Component<AboutProps> = (props) => {
           {packageInfo()?.self.licenseText}
         </pre>
 
-        <h2 class="my-4 text-xl font-bold">{i18n.t('about.usingLibraries')}</h2>
+        <details class="my-4">
+          <summary class="cursor-pointer">
+            <h2 class="inline text-xl font-bold">{i18n.t('about.usingLibraries')}</h2>
+          </summary>
 
-        <For each={packageInfo()?.packages ?? []}>
-          {(p) => (
-            <>
-              <h3 class="mt-4 mb-2 font-mono">
-                {p.name}@{p.version} ({p.licenseSpdx})
-              </h3>
-              <pre class="scrollbar max-h-96 overflow-auto rounded-sm bg-bg-tertiary p-4 text-xs">
-                {p.licenseText}
-              </pre>
-            </>
-          )}
-        </For>
+          <For each={packageInfo()?.packages ?? []}>
+            {(p) => (
+              <details class="mt-2">
+                <summary class="cursor-pointer">
+                  <h3 class="inline font-mono">
+                    {p.name}@{p.version} ({p.licenseSpdx})
+                  </h3>
+                </summary>
+                <pre class="scrollbar mt-2 max-h-96 overflow-auto rounded-sm bg-bg-tertiary p-4 text-xs">
+                  {p.licenseText}
+                </pre>
+              </details>
+            )}
+          </For>
+        </details>
       </div>
     </BasicModal>
   );
