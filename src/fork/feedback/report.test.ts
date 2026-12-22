@@ -49,6 +49,7 @@ const diagnostics = (overrides: Partial<Diagnostics> = {}): Diagnostics => ({
   signer: { kind: 'nip07', backend: undefined },
   relays: [],
   config: { relayCount: 2, columnTypes: ['Following', 'Search'] },
+  lifecycle: { wasDiscarded: false, events: [] },
   errors: [],
   ...overrides,
 });
@@ -213,6 +214,26 @@ describe('buildDiagnosticText', () => {
     );
     expect(text).not.toContain(pubkey);
     expect(text).not.toContain('token=abc');
+  });
+
+  it('tells what the browser did to the page', () => {
+    const events = [
+      '2026-12-22T01:00:00.000Z freeze',
+      '2026-12-22T01:02:00.000Z resume',
+      '2026-12-22T01:02:00.500Z connection check: closed 2, probed 3, unanswered 1',
+    ];
+    const text = buildDiagnosticText(diagnostics({ lifecycle: { wasDiscarded: true, events } }));
+
+    expect(text).toContain(
+      `== page lifecycle ==\ndiscarded before this load: true\n${events.join('\n')}\n\n== `,
+    );
+  });
+
+  it('says when the browser does not tell whether it discarded the page', () => {
+    const text = buildDiagnosticText(
+      diagnostics({ lifecycle: { wasDiscarded: undefined, events: [] } }),
+    );
+    expect(text).toContain('== page lifecycle ==\ndiscarded before this load: unknown\n\n== ');
   });
 
   it('includes the recent errors', () => {

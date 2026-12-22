@@ -45,6 +45,12 @@ export type Diagnostics = {
   signer: { kind: string; backend: string | undefined };
   relays: RelayReport[];
   config: { relayCount: number; columnTypes: string[] };
+  lifecycle: {
+    /** The browser dropped the page to save memory and loaded it again. Undefined if unknown. */
+    wasDiscarded: boolean | undefined;
+    /** Names, times and counts only. See `lifecycleLog.ts`. */
+    events: string[];
+  };
   errors: string[];
 };
 
@@ -87,7 +93,7 @@ const section = (name: string, lines: string[]): string =>
   [`== ${name} ==`, ...(lines.length > 0 ? lines : ['(none)'])].join('\n');
 
 export const buildDiagnosticText = (diagnostics: Diagnostics): string => {
-  const { app, browser, wasm, signer, config } = diagnostics;
+  const { app, browser, wasm, signer, config, lifecycle } = diagnostics;
   const { viewport, screen, deviceMemory } = browser;
 
   return [
@@ -124,6 +130,10 @@ export const buildDiagnosticText = (diagnostics: Diagnostics): string => {
     section('config', [
       `configured relays: ${config.relayCount}`,
       `column types: ${config.columnTypes.join(', ') || '(none)'}`,
+    ]),
+    section('page lifecycle', [
+      `discarded before this load: ${lifecycle.wasDiscarded ?? 'unknown'}`,
+      ...lifecycle.events,
     ]),
     section('recent errors', diagnostics.errors),
   ].join('\n\n');

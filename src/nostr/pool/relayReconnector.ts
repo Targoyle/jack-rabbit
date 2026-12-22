@@ -54,14 +54,25 @@ export class RelayReconnector {
     callbacks.forEach((callback) => callback());
   }
 
-  /** Skips the current waits, e.g. because the network is back. */
-  retryNow(): void {
-    this.states.forEach((state, url) => {
-      if (state.timer == null) return;
-      clearTimeout(state.timer);
-      state.attempts = 0;
-      this.attempt(url, state);
-    });
+  /**
+   * Skips the current waits, e.g. because the network is back.
+   * Returns how many relays it reconnects.
+   */
+  retryNow(): number {
+    return [...this.states.keys()].filter((url) => this.retryRelayNow(url)).length;
+  }
+
+  /** Returns false if nobody waits for the relay, or it is being connected already. */
+  retryRelayNow(url: string): boolean {
+    const state = this.states.get(url);
+    if (state == null) return false;
+    // Also for an attempt under way, so that a short wait follows if it fails.
+    state.attempts = 0;
+    if (state.timer == null) return false;
+    clearTimeout(state.timer);
+    const wanted = state.waiting.size > 0;
+    this.attempt(url, state);
+    return wanted;
   }
 
   private schedule(url: string, state: RelayState): void {

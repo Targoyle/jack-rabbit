@@ -16,6 +16,7 @@ const createSocket = (live = true) => {
       state.live = false;
       state.released = false;
     }),
+    probe: () => (state.live && !state.released ? Promise.resolve('answered') : undefined),
   };
   return { socket, state };
 };

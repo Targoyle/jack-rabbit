@@ -1,5 +1,6 @@
 /** Reads the values of a bug report from the page. See `report.ts` for the text. */
 import { errorLog } from '@/fork/feedback/errorLog';
+import { lifecycleLog } from '@/fork/feedback/lifecycleLog';
 import { type Diagnostics, mergeRelays } from '@/fork/feedback/report';
 import { commit } from '@/fork/forkInfo';
 import { localSession, signerKind } from '@/nostr/signer/signerStore';
@@ -29,6 +30,7 @@ const capabilitiesWithinTimeout = (): Promise<Capabilities | undefined> =>
 export const collectDiagnostics = async (sources: DiagnosticSources): Promise<Diagnostics> => {
   const capabilities = await capabilitiesWithinTimeout();
   const deviceMemory: unknown = Reflect.get(navigator, 'deviceMemory');
+  const wasDiscarded: unknown = Reflect.get(document, 'wasDiscarded');
 
   return {
     app: { name: 'JackRabbit', commit, mode: import.meta.env.MODE },
@@ -52,6 +54,10 @@ export const collectDiagnostics = async (sources: DiagnosticSources): Promise<Di
     signer: { kind: signerKind(), backend: localSession()?.backend },
     relays: mergeRelays(sources.connectionStatus, sources.relaySnapshots),
     config: { relayCount: sources.relayCount, columnTypes: sources.columnTypes },
+    lifecycle: {
+      wasDiscarded: typeof wasDiscarded === 'boolean' ? wasDiscarded : undefined,
+      events: lifecycleLog.list(),
+    },
     errors: errorLog.list(),
   };
 };

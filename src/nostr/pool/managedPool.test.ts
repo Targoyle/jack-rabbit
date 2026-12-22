@@ -1,10 +1,17 @@
 import { type Event as NostrEvent, type VerifiedEvent } from 'nostr-tools/pure';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  CHECK_INTERVAL_MS,
+  type ConnectionCheckResult,
+  HIDDEN_CHECK_MS,
+} from '@/nostr/pool/connectionChecker';
 import { FakeWebSocket } from '@/nostr/pool/fakeWebSocket';
-import { ManagedPool } from '@/nostr/pool/managedPool';
+import { ManagedPool, type ManagedPoolOptions } from '@/nostr/pool/managedPool';
 import { createManagedWebSocket } from '@/nostr/pool/managedWebSocket';
+import { CLOCK_CHECK_MS, PageLifecycle } from '@/nostr/pool/pageLifecycle';
 import { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
+import { PROBE_BUFFERED_EVENTS_MS, PROBE_TIMEOUT_MS } from '@/nostr/pool/socketProbe';
 
 const RELAY_A = 'wss://a.example/';
 const RELAY_B = 'wss://b.example/';
@@ -14,7 +21,10 @@ const FILTERS = [{ kinds: [1], limit: 25 }];
 
 const acceptAllEvents = (() => true) as unknown as (event: NostrEvent) => event is VerifiedEvent;
 
-const createTestPool = (onlineTarget?: EventTarget) => {
+const createTestPool = (
+  onlineTarget?: EventTarget,
+  options?: Pick<ManagedPoolOptions, 'pageLifecycle' | 'onConnectionCheck'>,
+) => {
   const registry = new RelaySocketRegistry();
   const ManagedWebSocket = createManagedWebSocket({
     registry,
@@ -26,6 +36,7 @@ const createTestPool = (onlineTarget?: EventTarget) => {
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
     registry,
     onlineTarget,
+    ...options,
   });
 };
 
@@ -344,5 +355,346 @@ describe('subscriptions across disconnections', () => {
     await settle();
     expect(onclose).toHaveBeenCalledTimes(1);
     expect(latest(RELAY_B).sent.at(-1)).toContain('"CLOSE"');
+  });
+});
+
+describe('when the page comes back', () => {
+  let documentTarget: EventTarget & { visibilityState: DocumentVisibilityState };
+  let windowTarget: EventTarget;
+  let results: ConnectionCheckResult[];
+
+  const createCheckedPool = () =>
+    createTestPool(windowTarget, {
+      pageLifecycle: new PageLifecycle({ windowTarget, documentTarget }),
+      onConnectionCheck: (result) => results.push(result),
+    });
+
+  const resume = () => documentTarget.dispatchEvent(new Event('resume'));
+
+  const setVisibility = (state: DocumentVisibilityState) => {
+    documentTarget.visibilityState = state;
+    documentTarget.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  const probes = (socket: FakeWebSocket) => requests(socket).filter(([, id]) => id === 'probe');
+
+  const answer = (socket: FakeWebSocket) => socket.receive(JSON.stringify(['EOSE', 'probe']));
+
+  /** The requests of the app, without the probes. */
+  const subscriptions = (socket: FakeWebSocket) =>
+    requests(socket).filter(([, id]) => id !== 'probe');
+
+  beforeEach(() => {
+    FakeWebSocket.instances = [];
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    documentTarget = Object.assign(new EventTarget(), {
+      visibilityState: 'visible' as DocumentVisibilityState,
+    });
+    windowTarget = new EventTarget();
+    results = [];
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('reconnects at once, whatever wait the previous failures had led to', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    // Refused connections, until the wait after the last one is near its cap.
+    const count = 7;
+    for (let i = 0; i < 600 && FakeWebSocket.instances.length < count; i += 1) {
+      latest(RELAY_A).fail();
+      await advance(1_000);
+    }
+    latest(RELAY_A).fail();
+    await advance(20_000);
+    expect(FakeWebSocket.instances).toHaveLength(count);
+
+    resume();
+    await settle();
+
+    expect(FakeWebSocket.instances).toHaveLength(count + 1);
+    latest(RELAY_A).open();
+    await settle();
+    expect(subscriptions(latest(RELAY_A))).toHaveLength(1);
+    expect(results).toEqual([{ closed: 1, probed: 0, unanswered: 0 }]);
+  });
+
+  it('retries soon when an attempt that was already under way fails', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    const count = 7;
+    for (let i = 0; i < 600 && FakeWebSocket.instances.length < count; i += 1) {
+      latest(RELAY_A).fail();
+      await advance(1_000);
+    }
+    expect(FakeWebSocket.live()).toHaveLength(1);
+
+    resume();
+    latest(RELAY_A).fail();
+    // Without the check, the next attempt would come about a minute later.
+    await advance(10_000);
+
+    expect(FakeWebSocket.instances).toHaveLength(count + 1);
+    expect(results).toEqual([{ closed: 0, probed: 0, unanswered: 0 }]);
+  });
+
+  it('keeps a socket that answers, and asks only once', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+
+    resume();
+    expect(probes(latest(RELAY_A))).toHaveLength(1);
+    answer(latest(RELAY_A));
+    await advance(120_000);
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(latest(RELAY_A).closed).toBe(false);
+    expect(probes(latest(RELAY_A))).toHaveLength(1);
+    expect(latest(RELAY_A).sent.at(-1)).toBe('["CLOSE","probe"]');
+    expect(results).toEqual([{ closed: 0, probed: 1, unanswered: 0 }]);
+  });
+
+  it('replaces a socket that looks open but is dead', async () => {
+    const pool = createCheckedPool();
+    const received: string[] = [];
+    pool.subscribeMany([RELAY_A, RELAY_B], FILTERS, {
+      onevent: (event) => received.push(event.content),
+    });
+    latest(RELAY_A).open();
+    latest(RELAY_B).open();
+    await settle();
+    const dead = latest(RELAY_A);
+    sendToAll(dead, noteEvent('1'));
+    await settle();
+
+    resume();
+    answer(latest(RELAY_B));
+    await advance(PROBE_TIMEOUT_MS - 1);
+    expect(dead.closed).toBe(false);
+    await advance(1);
+
+    // Closed and replaced without the usual wait. The other relay is left alone.
+    expect(dead.closed).toBe(true);
+    expect(FakeWebSocket.live().map((socket) => socket.url)).toEqual([RELAY_B, RELAY_A]);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    latest(RELAY_A).open();
+    await settle();
+    expect(subscriptions(latest(RELAY_A)).map(([, , ...filters]) => filters)).toEqual([FILTERS]);
+    sendToAll(latest(RELAY_A), noteEvent('1'));
+    sendToAll(latest(RELAY_A), noteEvent('2'));
+    await settle();
+    expect(received).toEqual(['1', '2']);
+    expect(results).toEqual([{ closed: 0, probed: 2, unanswered: 1 }]);
+  });
+
+  it('does not wait for the close event of a dead socket', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+    const dead = latest(RELAY_A);
+    const reportClose = dead.onclose;
+    // The browser waits for the closing handshake, which never comes.
+    dead.close = () => {
+      dead.closed = true;
+    };
+
+    resume();
+    await advance(PROBE_TIMEOUT_MS);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    latest(RELAY_A).open();
+    await settle();
+
+    reportClose?.(new Event('close'));
+    await advance(CLOCK_CHECK_MS);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(subscriptions(latest(RELAY_A))).toHaveLength(1);
+  });
+
+  it('reconnects at once when the sockets close right after a resume', async () => {
+    // What Edge does to a frozen tab: every close event comes after `resume`.
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A, RELAY_B], FILTERS, {});
+    latest(RELAY_A).open();
+    latest(RELAY_B).open();
+    await settle();
+
+    resume();
+    FakeWebSocket.live().forEach((socket) => {
+      socket.close();
+    });
+    await settle();
+
+    expect(FakeWebSocket.instances).toHaveLength(4);
+    expect(FakeWebSocket.live()).toHaveLength(2);
+    expect(results).toEqual([{ closed: 2, probed: 2, unanswered: 0 }]);
+  });
+
+  it('closes a dead socket that nobody waits for, and leaves the relay disconnected', async () => {
+    const pool = createCheckedPool();
+    const connecting = pool.ensureRelay(RELAY_A);
+    latest(RELAY_A).open();
+    await connecting;
+
+    resume();
+    await advance(PROBE_TIMEOUT_MS + 60_000);
+
+    expect(latest(RELAY_A).closed).toBe(true);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(pool.listConnectionStatus().get(RELAY_A)).toBe(false);
+  });
+
+  it.each([
+    ['a refusal', JSON.stringify(['CLOSED', 'probe', 'auth-required: log in first'])],
+    ['a notice', JSON.stringify(['NOTICE', 'too many subscriptions'])],
+  ])('takes %s for an answer', async (_name, message) => {
+    const pool = createCheckedPool();
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+
+    resume();
+    latest(RELAY_A).receive(message);
+    await advance(PROBE_TIMEOUT_MS);
+
+    expect(latest(RELAY_A).closed).toBe(false);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it('does not take events that were buffered while the page stopped for an answer', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A, RELAY_B], FILTERS, {});
+    latest(RELAY_A).open();
+    latest(RELAY_B).open();
+    await settle();
+    const [socketA, socketB] = [latest(RELAY_A), latest(RELAY_B)];
+
+    resume();
+    sendToAll(socketA, noteEvent('1'));
+    sendToAll(socketB, noteEvent('1'));
+    await advance(PROBE_BUFFERED_EVENTS_MS);
+    // This one arrived after the page had come back.
+    sendToAll(socketB, noteEvent('2'));
+    await advance(PROBE_TIMEOUT_MS);
+
+    expect(socketA.closed).toBe(true);
+    expect(socketB.closed).toBe(false);
+  });
+
+  it('checks after a long absence of the user, not after a short one', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+
+    setVisibility('hidden');
+    await advance(HIDDEN_CHECK_MS - 1);
+    setVisibility('visible');
+    expect(probes(latest(RELAY_A))).toHaveLength(0);
+
+    setVisibility('hidden');
+    await advance(HIDDEN_CHECK_MS);
+    expect(probes(latest(RELAY_A))).toHaveLength(0);
+    setVisibility('visible');
+    expect(probes(latest(RELAY_A))).toHaveLength(1);
+  });
+
+  it('checks after the PC slept, which only the clock tells', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await advance(CLOCK_CHECK_MS);
+
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(probes(latest(RELAY_A))).toHaveLength(0);
+    await advance(CLOCK_CHECK_MS);
+
+    expect(probes(latest(RELAY_A))).toHaveLength(1);
+  });
+
+  it('checks a page restored from the back/forward cache, not one just loaded', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+
+    windowTarget.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+    expect(probes(latest(RELAY_A))).toHaveLength(0);
+    windowTarget.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(probes(latest(RELAY_A))).toHaveLength(1);
+  });
+
+  it('waits for the network before it checks', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+
+    vi.stubGlobal('navigator', { onLine: false });
+    resume();
+    await advance(PROBE_TIMEOUT_MS);
+    expect(probes(latest(RELAY_A))).toHaveLength(0);
+    expect(latest(RELAY_A).closed).toBe(false);
+
+    vi.stubGlobal('navigator', { onLine: true });
+    windowTarget.dispatchEvent(new Event('online'));
+    expect(probes(latest(RELAY_A))).toHaveLength(1);
+  });
+
+  it('checks once however often the page comes and goes', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A, RELAY_B], FILTERS, {});
+    // RELAY_B never answers the handshake.
+    latest(RELAY_A).open();
+    await settle();
+
+    let maxLive = 0;
+    const duration = CHECK_INTERVAL_MS * 3;
+    for (let elapsed = 0; elapsed < duration; elapsed += 500) {
+      resume();
+      setVisibility('hidden');
+      setVisibility('visible');
+      answer(latest(RELAY_A));
+      await advance(500);
+      maxLive = Math.max(maxLive, FakeWebSocket.live().length);
+    }
+
+    expect(probes(latest(RELAY_A))).toHaveLength(3);
+    expect(results).toHaveLength(3);
+    expect(maxLive).toBe(2);
+    // No more than one attempt per check on the hanging relay, after the first.
+    const attempts = FakeWebSocket.instances.filter((socket) => socket.url === RELAY_B);
+    expect(attempts.length).toBeLessThanOrEqual(4);
+  });
+
+  it('gives a probe a new deadline when the page stops and comes back meanwhile', async () => {
+    const pool = createCheckedPool();
+    pool.subscribeMany([RELAY_A], FILTERS, {});
+    latest(RELAY_A).open();
+    await settle();
+
+    resume();
+    await advance(PROBE_TIMEOUT_MS - 1);
+    // Frozen here: the clock moves on, the timers do not.
+    vi.setSystemTime(Date.now() + CHECK_INTERVAL_MS);
+    resume();
+    await advance(PROBE_TIMEOUT_MS - 1);
+    answer(latest(RELAY_A));
+    await settle();
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    // Both checks end with the same answer.
+    expect(results).toEqual([
+      { closed: 0, probed: 1, unanswered: 0 },
+      { closed: 0, probed: 1, unanswered: 0 },
+    ]);
   });
 });

@@ -1,3 +1,5 @@
+import { type ProbeOutcome, SocketProbe } from '@/nostr/pool/socketProbe';
+
 import type { RelaySocketRegistry, TrackedSocket } from '@/nostr/pool/relaySocketRegistry';
 import type { VerifyGate } from '@/nostr/pool/verifyGate';
 
@@ -64,6 +66,8 @@ export const createManagedWebSocket = ({
 
     private limitTimer: ReturnType<typeof setTimeout> | undefined;
 
+    private readonly socketProbe = new SocketProbe((data) => this.send(data), now);
+
     constructor(url: string) {
       this.url = url;
       this.gate = createMessageGate?.((ev) => this.onmessage?.(ev));
@@ -112,11 +116,20 @@ export const createManagedWebSocket = ({
       clearTimeout(this.limitTimer);
       this.gate?.close();
       this.phase = 'abandoned';
+      this.socketProbe.noteClosed();
       this.socket?.close();
     }
 
     release(): void {
       if (this.phase === 'connecting') this.phase = 'released';
+    }
+
+    probe(): Promise<ProbeOutcome> | undefined {
+      if (this.phase !== 'open') return undefined;
+      return this.socketProbe.start().then((outcome) => {
+        if (outcome === 'unanswered') this.handleDead();
+        return outcome;
+      });
     }
 
     private isConnecting(): boolean {
@@ -138,6 +151,7 @@ export const createManagedWebSocket = ({
       this.gate?.close();
       const connecting = this.isConnecting();
       this.phase = 'closed';
+      this.socketProbe.noteClosed();
       if (!connecting) registry.noteClosed(this.url, this);
       else if (hung) registry.noteHung(this.url, this, now());
       else registry.noteFailed(this.url, this, now());
@@ -193,8 +207,20 @@ export const createManagedWebSocket = ({
       if (!released) this.onclose?.(ev);
     }
 
+    /**
+     * The connection is dead, but the browser has not noticed. Chromium sends the
+     * `close` event 60 s after `close()` then, so the relay is told right away.
+     */
+    private handleDead(): void {
+      if (this.phase !== 'open') return;
+      this.finish();
+      this.socket?.close();
+      this.onclose?.(new Event('close'));
+    }
+
     private handleMessage(ev: MessageEvent): void {
       if (this.phase !== 'open') return;
+      this.socketProbe.noteMessage(ev.data);
       if (this.gate != null) this.gate.handleMessage(ev);
       else this.onmessage?.(ev);
     }

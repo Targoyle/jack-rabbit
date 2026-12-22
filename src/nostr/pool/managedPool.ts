@@ -8,9 +8,11 @@ import { type AbstractRelay } from 'nostr-tools/abstract-relay';
 import { type Filter } from 'nostr-tools/filter';
 import { normalizeURL } from 'nostr-tools/utils';
 
+import { ConnectionChecker, type ConnectionCheckResult } from '@/nostr/pool/connectionChecker';
 import { RelayReconnector } from '@/nostr/pool/relayReconnector';
 import { subscribeResumably } from '@/nostr/pool/resumableSubscription';
 
+import type { PageLifecycle } from '@/nostr/pool/pageLifecycle';
 import type { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
 
 export type ManagedPoolOptions = AbstractPoolConstructorOptions & {
@@ -18,18 +20,29 @@ export type ManagedPoolOptions = AbstractPoolConstructorOptions & {
   registry: RelaySocketRegistry;
   /** Target for the `online` event, usually `window`. */
   onlineTarget?: EventTarget;
+  /** Tells when the page comes back, which is when the connections are checked. */
+  pageLifecycle?: PageLifecycle;
+  /** Receives the outcome of each of those checks. */
+  onConnectionCheck?: (result: ConnectionCheckResult) => void;
 };
 
 /**
  * A pool that keeps track of the socket of a connection attempt that timed out,
- * and that reconnects and resumes subscriptions when a relay drops the connection.
+ * that reconnects and resumes subscriptions when a relay drops the connection,
+ * and that checks the connections when the page comes back.
  */
 export class ManagedPool extends AbstractSimplePool {
   private readonly reconnector = new RelayReconnector((url) => this.ensureRelay(url));
 
   private readonly registry: RelaySocketRegistry;
 
-  constructor({ registry, onlineTarget, ...options }: ManagedPoolOptions) {
+  constructor({
+    registry,
+    onlineTarget,
+    pageLifecycle,
+    onConnectionCheck,
+    ...options
+  }: ManagedPoolOptions) {
     super(options);
     this.registry = registry;
     // A handshake finished after its attempt had timed out: connect with it.
@@ -37,6 +50,12 @@ export class ManagedPool extends AbstractSimplePool {
       this.ensureRelay(url).catch((err) => console.error(`failed to connect to ${url}`, err));
     };
     onlineTarget?.addEventListener('online', () => this.reconnector.retryNow());
+    const checker = new ConnectionChecker({
+      registry,
+      reconnector: this.reconnector,
+      onChecked: onConnectionCheck,
+    });
+    pageLifecycle?.subscribe((event) => checker.handle(event));
   }
 
   /**

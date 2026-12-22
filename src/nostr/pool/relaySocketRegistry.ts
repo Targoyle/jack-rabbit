@@ -1,5 +1,7 @@
 import { connectBackoffDelay, HUNG_HANDSHAKE_WAIT_MS } from '@/nostr/pool/backoff';
 
+import type { ProbeOutcome } from '@/nostr/pool/socketProbe';
+
 /** A socket the registry can track. */
 export type TrackedSocket = {
   /** The socket is still CONNECTING or OPEN. */
@@ -10,6 +12,11 @@ export type TrackedSocket = {
   release(): void;
   /** Stop using the socket: close it and ignore any later events. */
   abandon(): void;
+  /**
+   * Checks that the relay still answers, and closes the socket if it does not.
+   * Undefined unless the socket is OPEN.
+   */
+  probe(): Promise<ProbeOutcome> | undefined;
 };
 
 type RelayEntry = {
@@ -134,9 +141,17 @@ export class RelaySocketRegistry {
     if (entry.current === socket) entry.current = null;
   }
 
+  /** Probes every open socket. No socket is opened for it. */
+  probeAll(): { url: string; outcome: Promise<ProbeOutcome> }[] {
+    return [...this.entries].flatMap(([url, { current }]) => {
+      const outcome = current?.probe();
+      return outcome == null ? [] : [{ url, outcome }];
+    });
+  }
+
   /**
-   * The browser came back online: retry every relay immediately.
-   * A released handshake was started on the previous network, so it is dropped.
+   * The network or the page came back: retry every relay immediately.
+   * A released handshake may be from before that, so it is dropped.
    */
   resetBackoff(): void {
     this.entries.forEach((entry) => {

@@ -4,9 +4,11 @@ import { type AbstractRelay } from 'nostr-tools/abstract-relay';
 import { normalizeURL } from 'nostr-tools/utils';
 import { initNostrWasm, type Nostr } from 'nostr-wasm';
 
+import { lifecycleLog } from '@/fork/feedback/lifecycleLog';
 import { EventVerification } from '@/nostr/pool/eventVerification';
 import { ManagedPool } from '@/nostr/pool/managedPool';
 import { createManagedWebSocket } from '@/nostr/pool/managedWebSocket';
+import { pageLifecycle } from '@/nostr/pool/pageLifecycle';
 import { RelaySocketRegistry } from '@/nostr/pool/relaySocketRegistry';
 
 class Pool extends ManagedPool {
@@ -48,6 +50,8 @@ const createPool = () => {
     websocketImplementation: ManagedWebSocket as unknown as typeof WebSocket,
     registry,
     onlineTarget,
+    pageLifecycle,
+    onConnectionCheck: (result) => lifecycleLog.recordCheck(result),
   });
   newPool.trackRelays = true;
   return newPool;
