@@ -296,7 +296,7 @@ const SideBar: Component = () => {
             }
           >
             <button
-              class="absolute bottom-0 left-[calc(50vw-2rem)] p-4"
+              class="absolute bottom-0 left-[50vw] -translate-x-1/2 p-4"
               type="button"
               onClick={handleClickOpenForm}
             >
