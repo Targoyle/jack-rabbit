@@ -1,4 +1,4 @@
-import { createSignal, onMount, Switch, Match, type Component } from 'solid-js';
+import { createSignal, onMount, Show, type Component } from 'solid-js';
 
 import { useNavigate } from '@solidjs/router';
 
@@ -75,11 +75,15 @@ const Hello: Component = () => {
         </div>
       </div>
       <div class="rounded-md p-8 shadow-md">
-        <Switch>
-          <Match when={signerStatus() === 'checking'}>
+        {/*
+          The three states share one grid cell, and the tallest one is always laid
+          out, so that the fields below do not move when the check finishes.
+        */}
+        <div class="grid *:col-start-1 *:row-start-1">
+          <Show when={signerStatus() === 'checking'}>
             <p>{i18n.t('hello.signerChecking')}</p>
-          </Match>
-          <Match when={signerStatus() === 'unavailable'}>
+          </Show>
+          <div classList={{ invisible: signerStatus() !== 'unavailable' }}>
             <h2 class="font-bold">{i18n.t('fork.signer.extensionNotFound')}</h2>
             <p>{i18n.t('fork.signer.extensionNotFoundMessage')}</p>
             <SignerExtensions />
@@ -92,16 +96,16 @@ const Hello: Component = () => {
                 {i18n.t('hello.reload')}
               </button>
             </div>
-          </Match>
-          <Match when={signerStatus() === 'available'}>
+          </div>
+          <Show when={signerStatus() === 'available'}>
             <button
-              class="rounded-sm bg-primary p-4 text-lg font-bold text-primary-fg hover:shadow-md"
+              class="place-self-center rounded-sm bg-primary p-4 text-lg font-bold text-primary-fg hover:shadow-md"
               onClick={handleExtensionLogin}
             >
               {i18n.t('hello.loginWithSigner')}
             </button>
-          </Match>
-        </Switch>
+          </Show>
+        </div>
         <SecretKeyLogin onLogin={handleLogin} />
       </div>
       <p class="mt-4 text-xs text-fg-secondary">
