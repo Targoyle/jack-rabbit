@@ -18,13 +18,27 @@ type FeedbackDialogProps = {
 /** How long the copy button shows how it went. */
 const COPY_LABEL_MS = 2_500;
 
-const copyBySelecting = (textarea: HTMLTextAreaElement): boolean => {
-  textarea.focus();
-  textarea.select();
+/**
+ * For browsers that refuse `navigator.clipboard`: copies through a selection.
+ * The text goes into a field made for it, because it is not on the screen in one piece.
+ */
+const copyBySelecting = (text: string, parent: HTMLElement): boolean => {
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.readOnly = true;
+  field.setAttribute('aria-hidden', 'true');
+  // 16px keeps iOS from zooming in on the field.
+  field.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+  parent.appendChild(field);
+  field.focus();
+  field.select();
+  field.setSelectionRange(0, text.length);
   try {
     return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    field.remove();
   }
 };
 
@@ -34,6 +48,7 @@ const FeedbackDialog: Component<FeedbackDialogProps> = (props) => {
   const { config } = useConfig();
   const client = feedbackClient();
 
+  let dialogRef: HTMLDivElement | undefined;
   let diagnosticRef: HTMLTextAreaElement | undefined;
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -83,15 +98,22 @@ const FeedbackDialog: Component<FeedbackDialogProps> = (props) => {
   };
 
   const handleCopy = async () => {
-    const text = diagnosticText();
-    if (text == null) return;
+    const diagnostics = diagnosticText();
+    if (diagnostics == null) return;
 
+    // The same text as the one that is sent, so that the comment is not lost.
+    const text = buildReportBody(comment(), diagnostics);
     let ok: boolean;
     try {
       await navigator.clipboard.writeText(text);
       ok = true;
     } catch {
-      ok = diagnosticRef != null && copyBySelecting(diagnosticRef);
+      ok = dialogRef != null && copyBySelecting(text, dialogRef);
+      // Leaves the longer part selected for copying by hand.
+      if (!ok) {
+        diagnosticRef?.focus();
+        diagnosticRef?.select();
+      }
     }
     setCopied(ok ? 'copied' : 'copyManually');
     clearTimeout(copyTimer);
@@ -132,7 +154,12 @@ const FeedbackDialog: Component<FeedbackDialogProps> = (props) => {
     // Outside the About dialog, so that it covers that dialog instead of scrolling with it.
     <Portal>
       <BasicModal onClose={() => props.onClose()}>
-        <div class="flex flex-col gap-4 p-4" role="dialog" aria-labelledby="feedback-title">
+        <div
+          ref={dialogRef}
+          class="flex flex-col gap-4 p-4"
+          role="dialog"
+          aria-labelledby="feedback-title"
+        >
           <h2 id="feedback-title" class="text-xl font-bold">
             {i18n.t('fork.feedback.title')}
           </h2>
@@ -149,7 +176,7 @@ const FeedbackDialog: Component<FeedbackDialogProps> = (props) => {
               rows="4"
               maxlength={MAX_COMMENT_LENGTH}
               value={comment()}
-              disabled={unavailable() || sending() || sent()}
+              disabled={sending() || sent()}
               onInput={(ev) => setComment(ev.currentTarget.value)}
             />
           </div>
