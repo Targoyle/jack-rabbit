@@ -16,6 +16,11 @@ export default defineConfig({
   ],
   server: {
     port: 3000,
+    // jack-rabbit: cargo and uv write into these folders. Watching them makes the
+    // dev server stop with EBUSY while a build is running.
+    watch: {
+      ignored: ['**/.build/**', '**/.tools/**', '**/.venv/**', '**/.uv-cache/**'],
+    },
   },
   // Unexpectedly, JSX is replaced by React.createElement due to optimizeDeps.
   // https://github.com/vitejs/vite/issues/17310
