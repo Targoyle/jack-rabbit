@@ -464,8 +464,8 @@ const NotePostForm: Component<NotePostFormProps> = (props) => {
               'p-[6px]': mode() === 'reply',
             }}
             type="button"
-            title={i18n.t('posting.uploadImage')}
-            aria-label={i18n.t('posting.uploadImage')}
+            title={i18n.t('fork.posting.uploadMedia')}
+            aria-label={i18n.t('fork.posting.uploadMedia')}
             disabled={fileUploadDisabled()}
             onClick={() => fileInputRef?.click()}
           >

@@ -1,5 +1,6 @@
 import { channelEn, channelJa } from '@/fork/locales/channel';
 import { feedbackEn, feedbackJa } from '@/fork/locales/feedback';
+import { postingEn, postingJa } from '@/fork/locales/posting';
 import { signerEn, signerJa } from '@/fork/locales/signer';
 import { updateEn, updateJa } from '@/fork/locales/update';
 
@@ -10,6 +11,7 @@ import { updateEn, updateJa } from '@/fork/locales/update';
 export const forkJa = {
   channel: channelJa,
   feedback: feedbackJa,
+  posting: postingJa,
   signer: signerJa,
   update: updateJa,
 };
@@ -17,6 +19,7 @@ export const forkJa = {
 export const forkEn = {
   channel: channelEn,
   feedback: feedbackEn,
+  posting: postingEn,
   signer: signerEn,
   update: updateEn,
 } satisfies typeof forkJa;
