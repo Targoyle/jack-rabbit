@@ -1,6 +1,7 @@
 import { type Event as NostrEvent, type VerifiedEvent } from 'nostr-tools/pure';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HUNG_HANDSHAKE_WAIT_MS } from '@/nostr/pool/backoff';
 import { FakeWebSocket } from '@/nostr/pool/fakeWebSocket';
 import { ManagedPool } from '@/nostr/pool/managedPool';
 import { createManagedWebSocket, HANDSHAKE_LIMIT_MS } from '@/nostr/pool/managedWebSocket';
@@ -136,6 +137,31 @@ describe('managed WebSocket', () => {
     expect(registry.failureCount(RELAY_URL)).toBe(1);
   });
 
+  // Another tab cannot connect to the same address while a handshake hangs.
+  it('spends little time in handshakes with a relay that never answers', async () => {
+    const { pool } = createTestPool();
+    let pending = 0;
+    const seconds = 600;
+    for (let i = 0; i < seconds; i += 1) {
+      pool.ensureRelay(RELAY_URL, { connectionTimeout: 11_000 }).catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(1_000);
+      pending += FakeWebSocket.live().length;
+    }
+
+    expect(pending / seconds).toBeLessThan(0.25);
+  });
+
+  it('gives up on a hanging handshake before a longer connection timeout', async () => {
+    const { pool, registry } = createTestPool();
+    const attempt = pool.ensureRelay(RELAY_URL, { connectionTimeout: 11_000 });
+    const rejected = expect(attempt).rejects.toBe('websocket error');
+    await vi.advanceTimersByTimeAsync(HANDSHAKE_LIMIT_MS);
+    await rejected;
+
+    expect(FakeWebSocket.live()).toHaveLength(0);
+    expect(registry.failureCount(RELAY_URL)).toBe(1);
+  });
+
   it('closes a pending handshake when the caller closes the relay', async () => {
     const { pool } = createTestPool();
     const first = pool.ensureRelay(RELAY_URL).catch(() => undefined);
@@ -205,7 +231,7 @@ describe('managed WebSocket', () => {
   it('does not create a socket while backing off', async () => {
     const { pool, registry } = createTestPool();
     await runUnansweredAttempt(pool);
-    expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(BACKOFF_INITIAL_MS);
+    expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(HUNG_HANDSHAKE_WAIT_MS);
 
     const blocked = pool.ensureRelay(RELAY_URL).catch(() => undefined);
     await flushMicrotasks();
@@ -216,14 +242,19 @@ describe('managed WebSocket', () => {
 
   it('doubles the backoff after each failed attempt', async () => {
     const { pool, registry } = createTestPool();
+    const failAttempt = async () => {
+      const attempt = pool.ensureRelay(RELAY_URL).catch(() => undefined);
+      FakeWebSocket.instances.at(-1)?.fail();
+      await attempt;
+    };
 
-    await runUnansweredAttempt(pool);
+    await failAttempt();
     expect(registry.failureCount(RELAY_URL)).toBe(1);
     expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(2000);
 
-    // Wait out the first backoff, then fail again.
-    await vi.advanceTimersByTimeAsync(2000);
-    await runUnansweredAttempt(pool);
+    // Wait until nostr-tools forgets the failed attempt, then fail again.
+    await vi.advanceTimersByTimeAsync(CONNECTION_TIMEOUT_MS);
+    await failAttempt();
     expect(registry.failureCount(RELAY_URL)).toBe(2);
     expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(4000);
   });
@@ -232,7 +263,7 @@ describe('managed WebSocket', () => {
     const onlineTarget = new EventTarget();
     const { pool, registry } = createTestPool(onlineTarget);
     await runUnansweredAttempt(pool);
-    expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(BACKOFF_INITIAL_MS);
+    expect(registry.nextAttemptAt(RELAY_URL) - Date.now()).toBe(HUNG_HANDSHAKE_WAIT_MS);
 
     onlineTarget.dispatchEvent(new Event('online'));
     expect(registry.nextAttemptAt(RELAY_URL)).toBe(0);
@@ -266,7 +297,7 @@ describe('managed WebSocket', () => {
     await runUnansweredAttempt(pool);
     expect(registry.failureCount(RELAY_URL)).toBe(1);
 
-    await vi.advanceTimersByTimeAsync(BACKOFF_INITIAL_MS);
+    await vi.advanceTimersByTimeAsync(HUNG_HANDSHAKE_WAIT_MS);
     const second = pool.ensureRelay(RELAY_URL);
     FakeWebSocket.instances[1].open();
     await second;

@@ -1,4 +1,4 @@
-import { connectBackoffDelay } from '@/nostr/pool/backoff';
+import { connectBackoffDelay, HUNG_HANDSHAKE_WAIT_MS } from '@/nostr/pool/backoff';
 
 /** A socket the registry can track. */
 export type TrackedSocket = {
@@ -6,7 +6,7 @@ export type TrackedSocket = {
   isLive(): boolean;
   /** The relay stopped waiting for the socket, but its handshake is still running. */
   isReleased(): boolean;
-  /** The relay stopped waiting: finish the handshake without it, within a limit. */
+  /** The relay stopped waiting: finish the handshake without it. */
   release(): void;
   /** Stop using the socket: close it and ignore any later events. */
   abandon(): void;
@@ -107,6 +107,13 @@ export class RelaySocketRegistry {
     if (entry.current === socket) entry.current = null;
     entry.failureCount += 1;
     entry.nextAttemptAt = now + connectBackoffDelay(entry.failureCount);
+  }
+
+  /** A socket was closed because its handshake hung: wait longer than after an error. */
+  noteHung(url: string, socket: TrackedSocket, now: number): void {
+    this.noteFailed(url, socket, now);
+    const entry = this.entry(url);
+    entry.nextAttemptAt = Math.max(entry.nextAttemptAt, now + HUNG_HANDSHAKE_WAIT_MS);
   }
 
   /** A socket closed normally after being open. */

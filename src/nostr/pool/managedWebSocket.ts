@@ -2,10 +2,11 @@ import type { RelaySocketRegistry, TrackedSocket } from '@/nostr/pool/relaySocke
 import type { VerifyGate } from '@/nostr/pool/verifyGate';
 
 /**
- * How long a handshake may take in total. The relay itself waits for 4.4 or
- * 11 seconds; the rest is spent in the `released` phase.
+ * How long a handshake may take. Browsers run one WebSocket handshake at a time
+ * per IP address and port, across all tabs, so a hanging one blocks other sites
+ * that use the same relay. This is a compromise between them and slow relays.
  */
-export const HANDSHAKE_LIMIT_MS = 30_000;
+export const HANDSHAKE_LIMIT_MS = 10_000;
 
 export type ManagedWebSocketOptions = {
   registry: RelaySocketRegistry;
@@ -61,8 +62,6 @@ export const createManagedWebSocket = ({
 
     private readonly gate: VerifyGate | undefined;
 
-    private readonly startedAt = now();
-
     private limitTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(url: string) {
@@ -82,6 +81,7 @@ export const createManagedWebSocket = ({
       }
       try {
         this.attach(new webSocketImplementation(url));
+        this.limitTimer = setTimeout(() => this.handleHung(), HANDSHAKE_LIMIT_MS);
       } catch (err) {
         this.phase = 'closed';
         registry.noteFailed(url, this, now());
@@ -116,11 +116,7 @@ export const createManagedWebSocket = ({
     }
 
     release(): void {
-      if (this.phase !== 'connecting') return;
-      this.phase = 'released';
-      const remaining = this.startedAt + HANDSHAKE_LIMIT_MS - now();
-      if (remaining <= 0) this.close();
-      else this.limitTimer = setTimeout(() => this.close(), remaining);
+      if (this.phase === 'connecting') this.phase = 'released';
     }
 
     private isConnecting(): boolean {
@@ -136,14 +132,15 @@ export const createManagedWebSocket = ({
     }
 
     /** Leaves the live phases and tells the registry how it ended. */
-    private finish(): void {
+    private finish(hung = false): void {
       clearTimeout(this.limitTimer);
       // Flush messages that were ready, in order, first.
       this.gate?.close();
       const connecting = this.isConnecting();
       this.phase = 'closed';
-      if (connecting) registry.noteFailed(this.url, this, now());
-      else registry.noteClosed(this.url, this);
+      if (!connecting) registry.noteClosed(this.url, this);
+      else if (hung) registry.noteHung(this.url, this, now());
+      else registry.noteFailed(this.url, this, now());
     }
 
     private handleBlocked(): void {
@@ -162,6 +159,7 @@ export const createManagedWebSocket = ({
         this.socket?.close();
         return;
       }
+      clearTimeout(this.limitTimer);
       this.phase = 'open';
       registry.noteOpened(this.url);
       this.onopen?.(ev);
@@ -176,10 +174,14 @@ export const createManagedWebSocket = ({
       if (socket != null && !registry.handOver(this.url, socket)) socket.close();
     }
 
-    private handleError(ev: Event): void {
+    private handleHung(): void {
+      if (this.isConnecting()) this.handleError(new Event('error'), true);
+    }
+
+    private handleError(ev: Event, hung = false): void {
       if (!this.isLive()) return;
       const released = this.isReleased();
-      this.finish();
+      this.finish(hung);
       this.socket?.close();
       if (!released) this.onerror?.(ev);
     }
