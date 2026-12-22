@@ -45,7 +45,7 @@ const Permalink = () => {
   });
 
   return (
-    <div class="absolute inset-0 flex w-screen touch-manipulation flex-row overflow-hidden">
+    <div class="absolute inset-0 flex w-screen touch-manipulation flex-row overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <SideBar />
       <GlobalModal />
     </div>

@@ -3,19 +3,34 @@
   "name": "JackRabbit",
   "short_name": "JackRabbit",
   "start_url": ".",
-  "display": "browser",
-  "background_color": "#fff",
+  "display": "standalone",
+  "background_color": "#d69699",
   "description": "A deck style nostr client.",
   "icons": [
     {
+      "src": "images/jack-rabbit_app_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "images/jack-rabbit_app_256.png",
       "sizes": "256x256",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/jack-rabbit_app_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "images/jack-rabbit_app_1280.png",
       "sizes": "1280x1280",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
-  ]
+  ],
+  "theme_color": "#d69699"
 }
