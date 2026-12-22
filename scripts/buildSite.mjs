@@ -3,8 +3,8 @@
  *
  *   node scripts/buildSite.mjs
  *
- * The site links to the source of the commit it was built from, because the AGPL
- * requires offering it to the users. Push the commit before publishing the site.
+ * The site shows the commit it was built from and links to the repository, because the
+ * AGPL requires offering the source to the users. Push the commit before publishing the site.
  */
 import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';

@@ -110,6 +110,8 @@ UI のアイコン（`heroicons`）は npm 依存なので、ここでは扱わ�
   解釈: フォークをこのままデプロイすると、2 か所とも上流のソースを指すだけで、フォークの Corresponding Source を示さないので第 13 条を満たさない。
   公開デプロイ前に書き換える箇所:
 - `src/components/modal/About.tsx:73`: フォークのリポジトリへ向け、`VITE_COMMIT` を使って `/tree/<commit>` まで指すのが望ましい。
+  2026-12-22 に、リンクはリポジトリのトップ（`https://github.com/Targoyle/jack-rabbit`）に向けると決めた。
+  動いている commit は About の名前の横に表示し、公開する前にその commit を push するので、利用者は対応するソースをリポジトリから取得できる。
 - `src/pages/Hello.tsx:105`: 同上。
 - `src/components/modal/About.tsx:67`: バグ報告先をフォークの Issues へ向ける。
 - `src/components/modal/About.tsx:82-96`、`src/pages/Hello.tsx:89-101`: フォークの著作権表示を足す。
@@ -198,7 +200,7 @@ UI のアイコン（`heroicons`）は npm 依存なので、ここでは扱わ�
 
 ### 公開デプロイ前に必須
 
-1. About.tsx:73 と Hello.tsx:105 のソースのリンクを、フォークのリポジトリのデプロイした commit に向ける（第 13 条、第 6 条 d）。
+1. About.tsx:73 と Hello.tsx:105 のソースのリンクを、フォークのリポジトリに向ける。デプロイした commit を About に表示し、デプロイの前に push する（第 13 条、第 6 条 d）。
 2. About.tsx:67 のバグ報告先をフォークに向ける。
 3. About.tsx:82-96 と Hello.tsx:89-101 に、上流の表示を残したままフォークの著作権表示を足す（第 5 条 d）。
 4. About 画面にフォークの名前と改変の表示を出す（第 5 条 a）。

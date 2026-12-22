@@ -17,7 +17,7 @@
   アプリの動作で上流と異なるのは、ここまでの 5 点である。
 - 名前を「JackRabbit」にし、ウサギのアイコンに 8 ビット風のサングラスをかけた（`tools/make_icons.py` で生成）。
 - https://jackrabbit.sabotenism.cc/ で公開している。公開用のビルドは `scripts/buildSite.mjs` で作る。
-  「ソースコード」のリンクは、GitHub にある同じ commit のソースを指す。リンク切れを防ぐため、公開する前にその commit を push する。
+  「ソースコード」のリンクは、GitHub のリポジトリを指す。どの commit のビルドかは About に表示する。その commit がリポジトリにあるように、公開する前に push する。
   公開ビルドは wasm の全階層をビルドして含め、About の依存一覧に Rust クレートと標準ライブラリのライセンス表示を出す
   （`scripts/rustLicenses.mjs`）。
 - Rust を 3 つの階層（baseline、simd、relaxed-simd）の wasm にビルドし、実行環境に合う階層を読み込む仕組みがある。
