@@ -15,7 +15,8 @@ import path from 'path';
 const rootDir = path.resolve(import.meta.dirname, '..');
 
 // 自分自身のクレート。ライセンスは本体と同じ AGPL-3.0-or-later で、About の冒頭に出る。
-const selfCrate = 'jack-rabbit-core';
+// crates/ に足したクレートがここに無いと、レジストリに本文が見つからず、エラーで止まる。
+const selfCrates = ['jack-rabbit-core', 'jack-rabbit-signer', 'jack-rabbit-bech32'];
 
 // 標準ライブラリが使う部品のうち、Zlib のもの（foldhash）の表示。
 // wasm32 の標準ライブラリで実際に使われるかは未確認なので、安全側に倒して含める。
@@ -42,9 +43,11 @@ the following restrictions:
 const capture = (command, args) =>
   execFileSync(command, args, { cwd: rootDir, encoding: 'utf8' }).trim();
 
+/** 公開するすべての wasm（本文の解析と署名）について、リンクされるクレートをまとめて返す。 */
 const linkedCrates = () => {
   const output = capture('cargo', [
     'tree',
+    '--workspace',
     '-e',
     'normal,no-proc-macro',
     '--target',
@@ -60,7 +63,7 @@ const linkedCrates = () => {
     const match = line.match(/^(\S+) v(\S+)(?: \(.*\))?\|(.+?)(?: \(\*\))?$/);
     if (match == null) continue;
     const [, name, version, licenseSpdx] = match;
-    if (name === selfCrate) continue;
+    if (selfCrates.includes(name)) continue;
     crates.set(`${name}@${version}`, { name, version, licenseSpdx });
   }
   return [...crates.values()].sort((a, b) => a.name.localeCompare(b.name));

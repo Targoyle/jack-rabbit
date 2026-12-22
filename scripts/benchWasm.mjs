@@ -11,6 +11,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 
 import { decode } from 'nostr-tools/nip19';
 
@@ -20,7 +21,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(wasmDir, 'manifest.json'),
 
 const loadTier = async (tier) => {
   const info = manifest.tiers[tier];
-  const glue = await import(path.join(wasmDir, info.js));
+  const glue = await import(pathToFileURL(path.join(wasmDir, info.js)).href);
   await glue.default({ module_or_path: fs.readFileSync(path.join(wasmDir, info.wasm)) });
   return glue;
 };

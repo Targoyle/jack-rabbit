@@ -143,6 +143,16 @@ describe.skipIf(manifest == null)('wasm core (built tiers)', () => {
     }
   });
 
+  // 署名のコードが混ざると、秘密鍵でログインしない利用者もそれを取得することになる。
+  it.each(tiers)('%s: should export nothing but the text parser', async (tier) => {
+    const instantiated = await instantiateTier(tier);
+    if (instantiated == null) return;
+    const functions = Object.keys(instantiated.core).filter(
+      (name) => !['default', 'initSync'].includes(name),
+    );
+    expect(functions.sort()).toEqual(['buildFeatures', 'scanTextNotes']);
+  });
+
   it.each(tiers)(
     '%s: should finish on malformed TLV mentions, with the same nodes and warnings as JavaScript',
     async (tier) => {

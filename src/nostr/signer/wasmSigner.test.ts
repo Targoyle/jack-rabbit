@@ -8,9 +8,7 @@ import {
   type SignerBackend,
 } from '@/nostr/signer/signerBackend';
 import { alice, asciiBytes, bob } from '@/nostr/signer/signerTestKeys';
-import { builtTiers, instantiateBuiltTier } from '@/wasm/builtTiers';
-import { hasSignerExports } from '@/wasm/loader';
-import { type WasmTier } from '@/wasm/tiers';
+import { hasBuiltSigner, instantiateBuiltSigner } from '@/wasm/builtSigner';
 
 const CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
@@ -45,18 +43,24 @@ const pinRandomness = (byte: number) =>
 const nsecOf = (bytes: number[] | Uint8Array, prefix = 'nsec') =>
   bech32.encode(prefix, bech32.toWords(bytes), 5000);
 
+/** A valid checksum over data whose last character carries bits that belong to no byte. */
+const nsecWithPaddingBits = (bytes: number[] | Uint8Array) => {
+  const words = bech32.toWords(bytes);
+  words[words.length - 1] |= 1;
+  return bech32.encode('nsec', words, 5000);
+};
+
 const withLastCharacterChanged = (text: string) =>
   text.slice(0, -1) + (text.endsWith('q') ? 'p' : 'q');
 
-describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
+describe.skipIf(!hasBuiltSigner)('signer (built wasm module)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  const createBackends = async (tier: WasmTier) => {
-    const { core, memory } = await instantiateBuiltTier(tier);
-    if (!hasSignerExports(core)) throw new Error(`tier without the signer: ${tier}`);
-    return { core, memory, wasm: createWasmBackend(core), js: createJavaScriptBackend() };
+  const createBackends = async () => {
+    const { signer, memory } = await instantiateBuiltSigner();
+    return { signer, memory, wasm: createWasmBackend(signer), js: createJavaScriptBackend() };
   };
 
   const loginBoth = (backends: SignerBackend[], secret: string) => {
@@ -65,8 +69,8 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
     return first;
   };
 
-  it.each(builtTiers)('%s: accepts and rejects the same secret keys', async (tier) => {
-    const { wasm, js } = await createBackends(tier);
+  it('accepts and rejects the same secret keys', async () => {
+    const { wasm, js } = await createBackends();
     const backends = [wasm, js];
 
     expect(loginBoth(backends, alice.hex)).toBe(alice.pubkey);
@@ -92,13 +96,14 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
       nsecOf(alice.bytes.slice(1)),
       nsecOf([...alice.bytes, 1]),
       nsecOf(new Uint8Array(32)),
+      nsecWithPaddingBits(alice.bytes),
     ].forEach((secret, index) => {
       expect(loginBoth(backends, secret), `invalid key #${index}`).toBeUndefined();
     });
   });
 
-  it.each(builtTiers)('%s: gives the same signature for the same event and aux', async (tier) => {
-    const { wasm, js } = await createBackends(tier);
+  it('gives the same signature for the same event and aux', async () => {
+    const { wasm, js } = await createBackends();
     // Several keys, so that both an even and an odd y coordinate are covered.
     [0x11, 0x22, 0x33, 0x44, 0x55, 0x66].forEach((byte) => {
       const pubkey = loginBoth([wasm, js], byte.toString(16).repeat(32));
@@ -118,8 +123,8 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
     });
   });
 
-  it.each(builtTiers)('%s: encrypts and decrypts NIP-04 like nostr-tools', async (tier) => {
-    const { wasm, js } = await createBackends(tier);
+  it('encrypts and decrypts NIP-04 like nostr-tools', async () => {
+    const { wasm, js } = await createBackends();
     const peer = createJavaScriptBackend();
     loginBoth([wasm, js], alice.nsec);
     peer.login(asciiBytes(bob.nsec));
@@ -140,8 +145,8 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
     }
   });
 
-  it.each(builtTiers)('%s: treats malformed NIP-04 input like nostr-tools', async (tier) => {
-    const { wasm, js } = await createBackends(tier);
+  it('treats malformed NIP-04 input like nostr-tools', async () => {
+    const { wasm, js } = await createBackends();
     loginBoth([wasm, js], alice.nsec);
     const payload = (await js.nip04Encrypt(bob.pubkey, 'hello')) ?? '';
     const [ciphertext, iv] = payload.split('?iv=');
@@ -187,8 +192,8 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
     expect(await wasm.nip04Decrypt(notAPoint, payload)).toBeUndefined();
   });
 
-  it.each(builtTiers)('%s: does nothing without a session', async (tier) => {
-    const { core, wasm, js } = await createBackends(tier);
+  it('does nothing without a session', async () => {
+    const { signer, wasm, js } = await createBackends();
     const event = eventOf(alice.pubkey, 'hello');
     const id = getEventHash(event);
     for (const backend of [wasm, js]) {
@@ -200,11 +205,11 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
       expect(await backend.nip04Encrypt(bob.pubkey, 'a')).toBeUndefined();
       expect(await backend.nip04Decrypt(bob.pubkey, 'a?iv=b')).toBeUndefined();
     }
-    expect(core.signerPublicKey()).toBeUndefined();
+    expect(signer.signerPublicKey()).toBeUndefined();
   });
 
-  it.each(builtTiers)('%s: wipes the bytes it was given', async (tier) => {
-    const { wasm, js } = await createBackends(tier);
+  it('wipes the bytes it was given', async () => {
+    const { wasm, js } = await createBackends();
     [wasm, js].forEach((backend) => {
       [alice.nsec, alice.hex, 'not a key'].forEach((text) => {
         const secret = asciiBytes(text);
@@ -216,11 +221,11 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
 
   /**
    * Looks for secrets in the whole linear memory of the wasm instance. The
-   * libraries leave copies on the stack (see crates/core/src/signer.rs), so
+   * libraries leave copies on the stack (see crates/signer/src/session.rs), so
    * this is what shows that the wipe there covers them.
    */
-  it.each(builtTiers)('%s: leaves no secret in memory', async (tier) => {
-    const { core, memory, wasm } = await createBackends(tier);
+  it('leaves no secret in memory', async () => {
+    const { signer, memory, wasm } = await createBackends();
 
     const toBytes = (value: bigint) =>
       Uint8Array.from(Buffer.from(value.toString(16).padStart(64, '0'), 'hex'));
@@ -246,6 +251,10 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
         }, 0);
     };
     const words32 = Uint8Array.from(bech32.decode(nsec).words.flatMap((word) => [word, 0, 0, 0]));
+
+    // A key that is rejected only after it was decoded must not stay either.
+    expect(wasm.login(asciiBytes(nsecWithPaddingBits(secret)))).toBeUndefined();
+    expect(count(secret)).toBe(0);
 
     const pubkey = wasm.login(asciiBytes(nsec));
     if (pubkey == null) throw new Error('login failed');
@@ -298,7 +307,7 @@ describe.skipIf(builtTiers.length === 0)('signer (built wasm tiers)', () => {
     wasm.login(asciiBytes(Buffer.from(secret).toString('hex')));
     expect(count(asciiBytes(Buffer.from(secret).toString('hex')))).toBe(0);
     expect(countKey()).toBe(2);
-    core.signerLogout();
+    signer.signerLogout();
     expect(countKey()).toBe(0);
   });
 });

@@ -12,7 +12,8 @@ NIP-07 でのログインは、これまでと同じように使える。
 
 | 場所                                     | 役割                                                                 |
 | ---------------------------------------- | -------------------------------------------------------------------- |
-| `crates/core/src/signer.rs`              | 秘密鍵のセッション。BIP-340 の署名と、NIP-04 の暗号化と復号          |
+| `crates/signer/`                         | 秘密鍵のセッション。BIP-340 の署名と、NIP-04 の暗号化と復号          |
+| `src/wasm/signerModule.ts`               | 署名用の wasm の読み込み。使うのは署名用の Worker だけ               |
 | `src/nostr/signer/protocol.ts`           | メインスレッドと Worker の間のメッセージと、エラーの種類             |
 | `src/nostr/signer/signerWorker.ts`       | Worker の入口。wasm を読み込み、使えなければ JavaScript の実装を選ぶ |
 | `src/nostr/signer/signerHandler.ts`      | Worker の中で依頼を検査し、鍵を使ってよいかを決める                  |
@@ -41,7 +42,7 @@ NIP-07 のときと同じ検査である。
 
 1. 入力欄の値を ASCII のバイト列に変え、入力欄を空にする。
 2. 新しい Worker を起動し、バイト列の `ArrayBuffer` を転送（transfer）する。転送したバッファは、メインスレッドからは読めなくなる。
-3. Worker が wasm を読み込む。10 秒以内に読み込めないとき、または wasm に署名の関数が無いときは、JavaScript の実装を使う。
+3. Worker が署名用の wasm を読み込む。10 秒以内に読み込めないとき、または必要な関数がそろっていないときは、JavaScript の実装を使う。
 4. 秘密鍵を wasm に渡し、渡したバイト列を 0 で上書きする。公開鍵だけを返す。
 5. 署名の方法（`local`）を localStorage の `JackRabbitSignerKind` に保存する。保存するのは、これだけである。
 
@@ -84,8 +85,8 @@ PC のスリープから復帰したときに、応答より先に時間切れ�
 | localStorage、IndexedDB、Cookie、通信 | 無い                                                                                     |
 | ほかのタブ、ほかの Worker             | 無い。ログインはタブごとに独立している                                                   |
 
-メインスレッドも、投稿の本文の解析に同じ wasm のファイルを使う。
-wasm のメモリはインスタンスごとに別なので、メインスレッドの側から Worker の秘密鍵は見えない。
+署名用の wasm を読み込むのは、署名用の Worker だけである。
+メインスレッドが投稿の本文の解析に使う wasm とは、ファイルもメモリも別なので、メインスレッドの側から Worker の秘密鍵は見えない。
 
 ### 使い終わった値の消去
 
@@ -93,9 +94,14 @@ k256（0.14.0）は、`SigningKey` を破棄するときに秘密鍵を消すが
 署名の nonce や、秘密鍵の一時的な写しが、wasm のスタックに残る。
 nonce が 1 つ分かれば、公開されている署名と合わせて秘密鍵を計算できる。
 
-そこで `signer.rs` は、秘密鍵を使う処理のたびに、スタックを 64 KiB 上書きする。
+そこで `crates/signer/src/session.rs` は、秘密鍵を使う処理のたびに、スタックを 64 KiB 上書きする。
 消えていることは、wasm のメモリ全体から秘密鍵、nonce、NIP-04 の共有鍵を探すテストで確認している。
 2026-12-22 の計測では、上書きが 8 KiB だと秘密鍵の一部が残り、16 KiB では残らなかった。
+
+受け付けなかった鍵も消す。
+nsec は、チェックサムが正しくても、最後の文字に余りのビットが立っていると受け付けない。
+このときは復号が済んでいるので、復号した先を、消去されるバッファにしている（`crates/signer/src/nsec.rs`）。
+これも同じテストで確認している。
 
 ## 防げることと、防げないこと
 
@@ -133,7 +139,6 @@ nostr-tools は計算の途中で秘密鍵を文字列や BigInt に変えるが
 
 2026-12-22 に Node.js 24.16.0 で、時間を空けて 3 回計測した。1 件あたりの中央値である。
 PC の負荷で絶対値は 2 倍ほど変わったが、どの回でも、wasm は JavaScript の 12 分の 1 から 20 分の 1 だった。
-階層による差は、計測誤差の範囲だった。
 
 | 処理             | JavaScript              | wasm                        |
 | ---------------- | ----------------------- | --------------------------- |
@@ -143,14 +148,7 @@ PC の負荷で絶対値は 2 倍ほど変わったが、どの回でも、wasm 
 
 JavaScript の署名には、`finalizeEvent` が行う公開鍵の計算と、署名後の検証を含む。
 
-署名の関数を足したことで、wasm は大きくなった。
-投稿の本文の解析のために、メインスレッドも同じファイルを読み込む。
-
-| 階層           | 追加前（gzip）            | 追加後（gzip）             |
-| -------------- | ------------------------- | -------------------------- |
-| `relaxed-simd` | 61,934 バイト（約 27 KB） | 216,576 バイト（約 82 KB） |
-| `simd`         | 61,407 バイト（約 27 KB） | 216,450 バイト（約 82 KB） |
-| `baseline`     | 61,532 バイト（約 26 KB） | 227,121 バイト（約 85 KB） |
+署名用の wasm の大きさと、階層に分けない理由は、`docs/wasm-tiers.md` の「秘密鍵での署名」にある。
 
 ## 制約
 
@@ -170,8 +168,9 @@ node scripts/buildWasm.mjs
 npx vitest run --no-watch src/nostr/signer src/nostr/useCommands.test.ts src/nostr/usePubkey.test.ts src/fork/signer
 ```
 
-- `crates/core/src/signer.rs`：BIP-340 の公式のテストベクタ、鍵の形式の検査、NIP-04 の既知の値、セッションの入れ替えとログアウト
-- `src/nostr/signer/wasmSigner.test.ts`：ビルドしたすべての階層と JavaScript の実装の比較と、wasm のメモリに鍵が残らないことの確認
+- `crates/signer/src/session.rs`：BIP-340 の公式のテストベクタ、鍵の形式の検査、NIP-04 の既知の値、セッションの入れ替えとログアウト
+- `src/nostr/signer/wasmSigner.test.ts`：ビルドした署名用の wasm と JavaScript の実装の比較と、wasm のメモリに鍵が残らないことの確認
+- `src/wasm/signerModule.test.ts`：署名用の wasm を読み込めないときに、JavaScript の実装へ切り替わること
 - `src/nostr/signer/signerHandler.test.ts`：Worker が受け付ける依頼と断る依頼（両方の実装）
 - `src/nostr/signer/signerWorkerClient.test.ts`：時間切れ、異常終了、ログアウト
 

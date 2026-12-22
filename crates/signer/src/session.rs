@@ -27,7 +27,7 @@ use k256::elliptic_curve::point::AffineCoordinates;
 use k256::schnorr::{SigningKey, VerifyingKey};
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::bech32::decode_nsec;
+use crate::nsec::decode_nsec;
 
 const AES_BLOCK_BYTES: usize = 16;
 const IV_SEPARATOR: &str = "?iv=";
@@ -205,7 +205,7 @@ pub fn nip04_decrypt(peer: &[u8], payload: &str) -> Result<String, SignerError> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bech32::encode_for_test;
+    use crate::nsec::encode_for_test;
     use k256::schnorr::Signature;
 
     fn unhex(text: &str) -> Vec<u8> {

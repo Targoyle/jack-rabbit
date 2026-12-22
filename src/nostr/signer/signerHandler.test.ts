@@ -9,22 +9,18 @@ import {
 } from '@/nostr/signer/signerBackend';
 import { SignerHandler } from '@/nostr/signer/signerHandler';
 import { alice, asciiBytes, bob } from '@/nostr/signer/signerTestKeys';
-import { builtTiers, instantiateBuiltTier } from '@/wasm/builtTiers';
-import { hasSignerExports } from '@/wasm/loader';
+import { hasBuiltSigner, instantiateBuiltSigner } from '@/wasm/builtSigner';
 
 const wasmBaseUrl = 'https://example.com/wasm/';
 
-const createTierBackend = async (): Promise<SignerBackend> => {
-  const { core } = await instantiateBuiltTier(builtTiers[0]);
-  if (!hasSignerExports(core)) throw new Error('the wasm module has no signer');
-  return createWasmBackend(core);
+const createBuiltBackend = async (): Promise<SignerBackend> => {
+  const { signer } = await instantiateBuiltSigner();
+  return createWasmBackend(signer);
 };
 
 const backends: [string, () => Promise<SignerBackend>][] = [
   ['javascript', async () => createJavaScriptBackend()],
-  ...(builtTiers.length > 0
-    ? [['wasm', createTierBackend] as [string, typeof createTierBackend]]
-    : []),
+  ...(hasBuiltSigner ? [['wasm', createBuiltBackend] as [string, typeof createBuiltBackend]] : []),
 ];
 
 const unsignedEvent = (overrides: Record<string, unknown> = {}) => ({

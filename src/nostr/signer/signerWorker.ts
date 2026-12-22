@@ -6,8 +6,7 @@ import {
 } from '@/nostr/signer/signerBackend';
 import { SignerHandler } from '@/nostr/signer/signerHandler';
 import sleep from '@/utils/sleep';
-import { detectWasmFeatures } from '@/wasm/capabilities';
-import { hasSignerExports, loadCore } from '@/wasm/loader';
+import { loadSigner } from '@/wasm/signerModule';
 
 /**
  * Worker entry point for the signer that holds the user's secret key.
@@ -36,13 +35,11 @@ const loadBackend = async (wasmBaseUrl: string): Promise<SignerBackend> => {
     throw new SignerError('invalid-request');
   }
 
-  const loaded = await Promise.race([
-    loadCore({ baseUrl, support: detectWasmFeatures() }),
+  const signer = await Promise.race([
+    loadSigner(baseUrl),
     sleep(WASM_LOAD_TIMEOUT_MS).then(() => undefined),
   ]);
-  return loaded != null && hasSignerExports(loaded.core)
-    ? createWasmBackend(loaded.core)
-    : createJavaScriptBackend();
+  return signer != null ? createWasmBackend(signer) : createJavaScriptBackend();
 };
 
 const handler = new SignerHandler(loadBackend);

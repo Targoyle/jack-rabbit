@@ -27,7 +27,7 @@ uv sync
 
 - `npm ci` は依存を `node_modules/` に入れる。あわせて husky が `.git/config` に `core.hooksPath=.husky/_` を設定する。
 - wasm-bindgen の CLI は、ルートの `Cargo.toml` にある `wasm-bindgen` と同じバージョンにする。食い違うと wasm-bindgen がエラーで止まる。
-- `node scripts/buildWasm.mjs` は `public/wasm/` に 3 つの階層の wasm と `manifest.json` を作る。
+- `node scripts/buildWasm.mjs` は `public/wasm/` に、コアの 3 つの階層の wasm、署名用の wasm、`manifest.json` を作る。
 - `uv sync` は `.venv/` を作る。キャッシュは `pyproject.toml` の `cache-dir` の指定で `.uv-cache/` に入る。
 
 npm 12 は、依存パッケージの install スクリプトを既定で実行しない。

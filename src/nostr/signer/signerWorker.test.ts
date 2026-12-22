@@ -2,16 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type SignerRequest, type SignerResponse } from '@/nostr/signer/protocol';
 import { alice, asciiBytes } from '@/nostr/signer/signerTestKeys';
-import { type CoreModule, type LoadedCore } from '@/wasm/loader';
+import { type SignerExports } from '@/wasm/signerModule';
 
 const origin = 'https://example.com';
 
-const loadCore = vi.fn<(options: { baseUrl: URL }) => Promise<LoadedCore | undefined>>();
+const loadSigner = vi.fn<(baseUrl: URL) => Promise<SignerExports | undefined>>();
 
-vi.mock('@/wasm/loader', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  loadCore,
-}));
+vi.mock('@/wasm/signerModule', () => ({ loadSigner }));
 
 /** Runs the worker entry point against a stand-in for the worker's global scope. */
 const startWorker = async () => {
@@ -31,13 +28,7 @@ const startWorker = async () => {
   return { responses, login };
 };
 
-const textOnlyCore: CoreModule = {
-  buildFeatures: () => '',
-  scanTextNotes: () => new Uint32Array(),
-};
-
-const signerCore: CoreModule = {
-  ...textOnlyCore,
+const signer: SignerExports = {
   signerLogin: () => alice.pubkey,
   signerPublicKey: () => alice.pubkey,
   signerLogout: () => {},
@@ -52,7 +43,7 @@ const loggedInWith = (backend: string) => [
 
 describe('signer worker', () => {
   beforeEach(() => {
-    loadCore.mockReset();
+    loadSigner.mockReset();
   });
 
   afterEach(() => {
@@ -60,25 +51,23 @@ describe('signer worker', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps the key in wasm when the module has the signer', async () => {
-    loadCore.mockResolvedValue({ tier: 'simd', core: signerCore });
+  it('keeps the key in wasm when the signer module loads', async () => {
+    loadSigner.mockResolvedValue(signer);
     const { responses, login } = await startWorker();
     login(`${origin}/wasm/`);
     await vi.waitFor(() => expect(responses).toEqual(loggedInWith('wasm')));
-    expect(loadCore.mock.calls[0][0].baseUrl.href).toBe(`${origin}/wasm/`);
+    expect(loadSigner.mock.calls[0][0].href).toBe(`${origin}/wasm/`);
   });
 
-  it('falls back to JavaScript without wasm, or with a module that has no signer', async () => {
-    for (const loaded of [undefined, { tier: 'simd', core: textOnlyCore } as const]) {
-      loadCore.mockResolvedValue(loaded);
-      const { responses, login } = await startWorker();
-      login(`${origin}/wasm/`);
-      await vi.waitFor(() => expect(responses).toEqual(loggedInWith('javascript')));
-    }
+  it('falls back to JavaScript when the signer module cannot be loaded', async () => {
+    loadSigner.mockResolvedValue(undefined);
+    const { responses, login } = await startWorker();
+    login(`${origin}/wasm/`);
+    await vi.waitFor(() => expect(responses).toEqual(loggedInWith('javascript')));
   });
 
   it('does not wait for the wasm module forever', async () => {
-    loadCore.mockReturnValue(new Promise(() => {}));
+    loadSigner.mockReturnValue(new Promise(() => {}));
     const { responses, login } = await startWorker();
     vi.useFakeTimers();
     login(`${origin}/wasm/`);
@@ -104,6 +93,6 @@ describe('signer worker', () => {
         expect(responses).toEqual([{ id: 1, ok: false, code: 'invalid-request' }]),
       );
     }
-    expect(loadCore).not.toHaveBeenCalled();
+    expect(loadSigner).not.toHaveBeenCalled();
   });
 });

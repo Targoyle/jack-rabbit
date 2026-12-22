@@ -3,7 +3,7 @@ import { finalizeEvent, getPublicKey, type UnsignedEvent } from 'nostr-tools/pur
 
 import decodeNip19 from '@/nostr/decodeNip19';
 import { type SignerBackendKind } from '@/nostr/signer/protocol';
-import { type SignerExports } from '@/wasm/loader';
+import { type SignerExports } from '@/wasm/signerModule';
 
 /**
  * Holds one secret key and uses it. Runs only inside the signer worker.
@@ -37,24 +37,24 @@ const bytesToHex = (bytes: Uint8Array): string =>
 const randomBytes = (length: number): Uint8Array => crypto.getRandomValues(new Uint8Array(length));
 
 /** The key and everything derived from it stay in the memory of the wasm instance. */
-export const createWasmBackend = (core: SignerExports): SignerBackend => ({
+export const createWasmBackend = (signer: SignerExports): SignerBackend => ({
   kind: 'wasm',
   login: (secret) => {
     try {
-      return core.signerLogin(secret);
+      return signer.signerLogin(secret);
     } finally {
       secret.fill(0);
     }
   },
-  logout: () => core.signerLogout(),
+  logout: () => signer.signerLogout(),
   signEvent: (_event, id) => {
-    const signature = core.signerSign(hexToBytes(id), randomBytes(32));
+    const signature = signer.signerSign(hexToBytes(id), randomBytes(32));
     return signature == null ? undefined : bytesToHex(signature);
   },
   nip04Encrypt: async (pubkey, plaintext) =>
-    core.signerNip04Encrypt(hexToBytes(pubkey), plaintext, randomBytes(16)),
+    signer.signerNip04Encrypt(hexToBytes(pubkey), plaintext, randomBytes(16)),
   nip04Decrypt: async (pubkey, ciphertext) =>
-    core.signerNip04Decrypt(hexToBytes(pubkey), ciphertext),
+    signer.signerNip04Decrypt(hexToBytes(pubkey), ciphertext),
 });
 
 const parseSecretKey = (secret: Uint8Array): Uint8Array | undefined => {

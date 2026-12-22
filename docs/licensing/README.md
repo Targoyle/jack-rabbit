@@ -20,7 +20,7 @@
 - ロゴの PNG 4 点には、ライセンスも出所も書かれていない。公開するなら、独自のロゴに差し替えるか、上流の作者に確認する。
   `jack-rabbit*.png` は上流のロゴを改変したものなので、同じ確認が要る。
 - wasm-bindgen を使う限り、`unicode-ident`（`Unicode-3.0` を含む）が wasm 側の依存に入る。Rust 側の許可リストには `Unicode-3.0` が要る。
-- 秘密鍵での署名（`crates/core/src/signer.rs`）には、純 Rust の `k256` を使う。`secp256k1` は、`secp256k1-sys` が `CC0-1.0` で許可リストに例外が要るので使わない。
+- 秘密鍵での署名（`crates/signer`）には、純 Rust の `k256` を使う。`secp256k1` は、`secp256k1-sys` が `CC0-1.0` で許可リストに例外が要るので使わない。
   署名検証を Rust に移す場合も同じにする。
 
 ## 許可リスト
@@ -55,7 +55,10 @@ rust-crates.md の提案で、機械的に照合する仕組みはまだ無い�
   cargo-about の導入（rust-crates.md の 4 節の提案）は見送り、許可リストとの機械的な照合はまだ無い。
 - `scripts/generatePackageInfo.mjs` は、npm の依存 146 件のうち 19 件を一覧に載せず、21 件でライセンスファイルを拾えない（npm-dependencies.md の 1 節と 4 節）。
   上流にもある不具合で、修正を上流へ戻せる。
-- nostr-wasm が内包する libsecp256k1 の許諾文が、配布物のどこにも出ていない（npm-dependencies.md の 3 節）。
+- nostr-wasm が内包する libsecp256k1、nostr-wasm、webln の許諾の表示は対応済み（2026-12-22）。
+  `scripts/bundledNotices.mjs` が About 画面の依存一覧に補う。libsecp256k1 は upstream の COPYING の写しを出し、
+  ライセンスファイルが無い nostr-wasm と webln は、`package.json` の宣言と MIT の標準の本文を出す。
+  nostr-wasm の wasm に入っていると推定する Emscripten と libc のコードの表示は、まだ無い（npm-dependencies.md の 3 節）。
 
 ## 抜き取りで確認したこと
 

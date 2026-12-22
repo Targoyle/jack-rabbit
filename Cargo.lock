@@ -242,12 +242,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "jack-rabbit-bech32"
+version = "0.0.0"
+
+[[package]]
 name = "jack-rabbit-core"
+version = "0.0.0"
+dependencies = [
+ "jack-rabbit-bech32",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "jack-rabbit-signer"
 version = "0.0.0"
 dependencies = [
  "aes",
  "base64ct",
  "cbc",
+ "jack-rabbit-bech32",
  "k256",
  "wasm-bindgen",
  "zeroize",

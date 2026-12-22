@@ -1,4 +1,4 @@
-"""public/wasm/manifest.json を読み、階層ごとの wasm のサイズを表にする。
+"""public/wasm/manifest.json を読み、wasm のサイズを表にする。コアは階層ごと、署名用は 1 つ。
 
     uv run python tools/wasm_report.py
     uv run python tools/wasm_report.py --json
@@ -26,15 +26,18 @@ class TierSize:
 
 
 def measure(wasm_dir: Path) -> list[TierSize]:
-    """manifest.json に載っている階層の wasm を読み、サイズを測る。"""
+    """manifest.json に載っている wasm を読み、サイズを測る。署名用（階層は無い）は最後に並べる。"""
     manifest = json.loads((wasm_dir / "manifest.json").read_text(encoding="utf-8"))
     sizes = []
-    for tier, info in manifest["tiers"].items():
+    modules = list(manifest["tiers"].items())
+    if "signer" in manifest:
+        modules.append(("signer", manifest["signer"]))
+    for tier, info in modules:
         data = (wasm_dir / info["wasm"]).read_bytes()
         sizes.append(
             TierSize(
                 tier=tier,
-                target_features=tuple(info["targetFeatures"]),
+                target_features=tuple(info.get("targetFeatures", [])),
                 raw_bytes=len(data),
                 # mtime を固定して、同じ入力なら同じサイズになるようにする。
                 gzip_bytes=len(gzip.compress(data, compresslevel=9, mtime=0)),
@@ -56,7 +59,7 @@ def format_table(sizes: list[TierSize]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="階層ごとの wasm のサイズを表にする。")
+    parser = argparse.ArgumentParser(description="wasm のサイズを表にする。")
     parser.add_argument("--json", action="store_true", help="JSON で出力する")
     parser.add_argument("--wasm-dir", type=Path, default=DEFAULT_WASM_DIR)
     args = parser.parse_args(argv)

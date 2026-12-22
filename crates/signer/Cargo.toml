@@ -1,0 +1,19 @@
+[package]
+name = "jack-rabbit-signer"
+description = "jack-rabbit の、秘密鍵での署名を受け持つ wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jack-rabbit-bech32.workspace = true
+wasm-bindgen.workspace = true
+k256.workspace = true
+aes.workspace = true
+cbc.workspace = true
+base64ct.workspace = true
+zeroize.workspace = true

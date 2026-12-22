@@ -9,9 +9,10 @@ license = "AGPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
+jack-rabbit-bech32 = { path = "crates/bech32" }
 # .tools/bin/wasm-bindgen と同じバージョンに固定する。食い違うと wasm-bindgen がエラーで止まる。
 wasm-bindgen = "=0.2.130"
-# ここから下は、秘密鍵での署名と NIP-04（crates/core/src/signer.rs）に使う。すべて RustCrypto の純 Rust 実装。
+# ここから下は、秘密鍵での署名と NIP-04（crates/signer）に使う。すべて RustCrypto の純 Rust 実装。
 k256 = { version = "0.14.0", default-features = false, features = ["schnorr"] }
 aes = { version = "0.9.4", default-features = false, features = ["zeroize"] }
 cbc = { version = "0.2.1", default-features = false, features = ["block-padding", "zeroize"] }
