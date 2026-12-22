@@ -282,8 +282,8 @@ const SideBar: Component = () => {
   }));
 
   return (
-    <div class="flex shrink-0 flex-row bg-r-sidebar">
-      <div class="flex w-14 flex-auto flex-col items-center gap-3 border-r border-border pt-4">
+    <div class="flex shrink-0 flex-row bg-r-sidebar pl-[env(safe-area-inset-left)]">
+      <div class="flex w-14 flex-auto flex-col items-center gap-3 border-r border-border pt-4 pb-[env(safe-area-inset-bottom)]">
         <div class="flex w-full flex-col items-center">
           <Show
             when={shouldUseMobileUI()}

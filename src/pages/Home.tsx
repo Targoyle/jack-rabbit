@@ -48,7 +48,7 @@ const Home: Component = () => {
   });
 
   return (
-    <div class="absolute inset-0 flex h-dvh w-screen touch-manipulation flex-row overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+    <div class="sticky top-0 flex h-dvh w-screen touch-manipulation flex-row overflow-hidden bg-bg pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)]">
       <SideBar />
       <Columns />
       <GlobalModal />
