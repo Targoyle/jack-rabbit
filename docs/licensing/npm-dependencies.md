@@ -86,8 +86,14 @@ Apache-2.0 の idb-keyval には NOTICE が無い（確認）。
 - 確認（upstream の README と Containerfile）: 中身は libsecp256k1 の Schnorr 署名と extrakeys のモジュール、SHA-256 で、Emscripten でビルドされている。libsecp256k1 は git submodule で、Containerfile が SHA-256 関数の `static` を外す sed を当てている。
 - 確認: libsecp256k1 は MIT で、著作権者は Pieter Wuille（2013）である（COPYING）。
 - 未確認: wasm に Emscripten ランタイムや libc 由来のコードが入っているか。strip 済みで、文字列から判断できなかった。
-- 解釈: MIT なので同梱はできる。ただし、nostr-wasm の許諾文も、内包する libsecp256k1 の著作権表示も、配布物のどこにも出ない。About 画面は nostr-wasm の README をライセンス全文として表示するが、README にライセンスの記述は無い。
-- 解釈: MIT の条件が wasm のようなバイナリ形式にも及ぶかは判断が分かれる。安全側に倒すなら、libsecp256k1 の COPYING を About に足す。
+  Containerfile は `_malloc` と `_free` を export しているので、allocator などが入っていると推定する（2026-12-22）。
+  `emscripten/emsdk` のタグが指定されておらず、バージョンが分からないので、この分の表示は足していない。
+- 確認（2026-12-22）: npm に公開された commit（`gitHead` の 8c65c3e）は upstream の master の先頭と同じで、そこにもライセンスファイルは無い。
+- 確認（2026-12-22）: libsecp256k1 の submodule が指すのは bitcoin-core/secp256k1 の 77af1da9f631fa622fb5b5895fd27be431432368 である。v0.4.0 より後、v0.4.1 より前の commit にあたる。
+- 解釈: MIT なので同梱はできる。MIT の条件が wasm のようなバイナリ形式にも及ぶかは判断が分かれるが、安全側に倒して表示する。
+- 対応（2026-12-22）: 下の「About 画面に補う表示」のとおり、nostr-wasm と libsecp256k1 の表示を About に出す。
+  それまでは、nostr-wasm の README がライセンス全文の欄に出ていて、libsecp256k1 は一覧に無かった。
+- 未確認: libsecp256k1 の各ソースファイルの先頭にある著作権表示は確認していない。表示するのは COPYING だけである。
 
 ### emoji-mart 5.6.0（MIT）
 
@@ -106,6 +112,21 @@ Apache-2.0 の idb-keyval には NOTICE が無い（確認）。
 - 確認: tarball にも upstream（joule-labs/webln）のルートにも LICENSE が無く、README にもライセンスの記述が無い。`package.json` に `author` も無い。
 - 確認: 依存の `@types/chrome` 0.0.74、`@types/filesystem`、`@types/filewriter` は MIT で、型だけなのでバンドルに入らない。
 - 解釈: 著作権者が分からず、`license: "MIT"` の宣言だけが根拠である。同梱はできるが、許諾文の根拠が薄いことは書き留めておく。
+- 対応（2026-12-22）: README の代わりに、下の「About 画面に補う表示」のとおり、宣言と MIT の標準の本文を出す。
+
+### About 画面に補う表示
+
+`scripts/bundledNotices.mjs` が、`generatePackageInfo.mjs` の一覧に次の表示を補う。
+
+| エントリ     | 出す内容                                                                                                      | 本文の出所                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| nostr-wasm   | ライセンスファイルが無いこと、`package.json` の宣言と author の名前、MIT の標準の本文                         | `scripts/licenses/spdx-MIT.txt`（spdx/license-list-data v3.29.0 の写し）       |
+| webln        | 同上（author の宣言は無い）                                                                                   | 同上                                                                           |
+| libsecp256k1 | nostr-wasm の wasm にコンパイルされて入っていること、upstream の URL、COPYING の全文（nostr-wasm の次に並ぶ） | `scripts/licenses/libsecp256k1-COPYING.txt`（上の commit の `COPYING` の写し） |
+
+- nostr-wasm と webln の MIT の本文は、パッケージが配っている文ではない。年と著作権者は宣言されていないので、`<year> <copyright holders>` のままにしてある。
+- MIT は許可リストにある。
+- 依存のバージョンが上の 2 つと変わると、一覧の生成が失敗する。表示と submodule の commit を見直してから、`bundledNotices.mjs` を修正する。
 
 ### bolt11 1.4.1 と推移依存（MIT）
 
@@ -142,6 +163,7 @@ Apache-2.0 の idb-keyval には NOTICE が無い（確認）。
 LICENSE ファイルが無いものが 9 件ある。
 README に MIT 全文があるのは、elliptic、hash.js、hmac-drbg、brorand、minimalistic-crypto-utils、isarray 1.0.0 である。
 README にライセンスの記述が無いのは、webln、nostr-wasm、@solidjs/meta である。
+このうち webln と nostr-wasm は、3 節の表示で補った。@solidjs/meta は補っていない（バンドルに入らない）。
 
 大文字小文字を区別する環境（Linux の CI など）でも、同じ 21 件が LICENSE 以外になる（推定。実行はしていない）。
 ua-parser-js と process-nextick-args は README が `readme.md` で、`README.md` に一致せず、`licenseText` が `undefined` になる。
@@ -194,5 +216,5 @@ npm 以外の由来で、書き留めておくもの:
 
 1. `all` を削除する。`@solidjs/meta` も使っていなければ削除する。
 2. `generatePackageInfo.mjs` を修正する。`LICENCE*` の glob、`.txt` と `.md` の拡張子、入れ子のバージョン、バンドルに入る dev 依存、`node_modules` が無い場合の失敗を扱う。
-3. nostr-wasm、webln、libsecp256k1 の許諾文を About に補う。
+3. nostr-wasm、webln、libsecp256k1 の許諾文を About に補う。対応済み（2026-12-22、3 節）。
 4. `widgets.js`、corsproxy.io、jsDelivr の扱いを決める（自前ホスト、バージョン固定、同意の取得など）。

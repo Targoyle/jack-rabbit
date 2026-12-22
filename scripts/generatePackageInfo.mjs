@@ -67,6 +67,9 @@ export default async function generateDependencyJson() {
   const { name, author, version, homepage } = selfPackageInfo;
 
   const packages = await generatePackages(name);
+  // jack-rabbit: パッケージに許諾文が無いものと、wasm に内包されたコードの表示を補う。
+  const { addBundledNotices } = await import('./bundledNotices.mjs');
+  await addBundledNotices(packages);
   // jack-rabbit: wasm にリンクされる Rust クレートと標準ライブラリの表示も足す。
   // Rust が無い環境の開発では省くが、公開ビルド（buildSite.mjs）では必須にする。
   try {
