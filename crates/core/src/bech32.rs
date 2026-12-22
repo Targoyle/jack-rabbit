@@ -4,6 +4,8 @@
 //! ここでは、接頭辞の判定、チェックサムの検証、5 ビット単位から 8 ビット単位への変換、
 //! TLV の長さ検査までを行い、nostr-tools が例外を投げる入力では `None` を返す。
 
+use zeroize::Zeroizing;
+
 const CHARSET: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 const MAX_SIZE: usize = 5000;
 
@@ -183,6 +185,70 @@ pub fn decode_nip19(input: &str) -> Option<(Nip19Type, Vec<u8>)> {
         }
     }
     Some((kind, data))
+}
+
+/// nsec の文字列を復号して、32 バイトの秘密鍵を返す。
+///
+/// 途中の値にも秘密鍵が含まれるので、どれも解放する前に消す。
+pub fn decode_nsec(input: &[u8]) -> Option<Zeroizing<[u8; 32]>> {
+    const HRP: &[u8] = b"nsec";
+    const DATA_WORDS: usize = 52;
+    const CHECKSUM_WORDS: usize = 6;
+
+    if input.len() != HRP.len() + 1 + DATA_WORDS + CHECKSUM_WORDS {
+        return None;
+    }
+    if input.iter().any(u8::is_ascii_lowercase) && input.iter().any(u8::is_ascii_uppercase) {
+        return None;
+    }
+    let (hrp, rest) = input.split_at(HRP.len());
+    if !hrp.eq_ignore_ascii_case(HRP) || rest[0] != b'1' {
+        return None;
+    }
+    // 途中で確保し直すと古い領域が消されずに残るので、必要な長さを先に確保する。
+    let mut words = Zeroizing::new(Vec::with_capacity(DATA_WORDS + CHECKSUM_WORDS));
+    for b in &rest[1..] {
+        words.push(char_value(b.to_ascii_lowercase())?);
+    }
+    if polymod(hrp_expand(HRP).chain(words.iter().copied())) != 1 {
+        return None;
+    }
+    let data = Zeroizing::new(from_words(&words[..DATA_WORDS])?);
+    let mut key = Zeroizing::new([0u8; 32]);
+    if data.len() != key.len() {
+        return None;
+    }
+    key.copy_from_slice(&data);
+    Some(key)
+}
+
+/// テスト用の bech32 の符号化。テスト用の鍵の文字列をソースに書かないために使う。
+#[cfg(test)]
+pub fn encode_for_test(hrp: &str, data: &[u8]) -> String {
+    let mut words = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for &b in data {
+        acc = ((acc << 8) | u32::from(b)) & 0xfff;
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            words.push((acc >> bits) & 31);
+        }
+    }
+    if bits > 0 {
+        words.push((acc << (5 - bits)) & 31);
+    }
+    let checksum = polymod(
+        hrp_expand(hrp.as_bytes())
+            .chain(words.iter().copied())
+            .chain([0; 6]),
+    ) ^ 1;
+    words.extend((0..6).map(|i| (checksum >> (5 * (5 - i))) & 31));
+    let encoded: String = words
+        .iter()
+        .map(|&w| char::from(CHARSET[w as usize]))
+        .collect();
+    format!("{hrp}1{encoded}")
 }
 
 #[cfg(test)]

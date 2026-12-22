@@ -56,7 +56,8 @@ const linkedCrates = () => {
   ]);
   const crates = new Map();
   for (const line of output.split('\n')) {
-    const match = line.match(/^(\S+) v(\S+)(?: \(.*\))?\|(.+)$/);
+    // 行末の (*) は、cargo tree が 2 回目以降に出すクレートに付ける印。
+    const match = line.match(/^(\S+) v(\S+)(?: \(.*\))?\|(.+?)(?: \(\*\))?$/);
     if (match == null) continue;
     const [, name, version, licenseSpdx] = match;
     if (name === selfCrate) continue;

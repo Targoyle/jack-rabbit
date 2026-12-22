@@ -7,6 +7,7 @@ import { getToken } from 'nostr-tools/nip98';
 import { type EventTemplate } from 'nostr-tools/pure';
 import { z } from 'zod';
 
+import { activeSigner } from '@/nostr/signer/signerStore';
 import sleep from '@/utils/sleep';
 
 export const FileServerDefinitionScheme = z.object({
@@ -72,11 +73,8 @@ export const fileUploadResponseToImetaTag = (res: FileUploadResponse): string[] 
 };
 
 export const getAuthorizationHeader = (uploadApiUrl: string): Promise<string> => {
-  const windowNostr = window.nostr;
-  if (windowNostr == null) throw new Error('NIP-07 implementation not found');
-
   const method = 'POST';
-  const signEvent = (ev: EventTemplate) => windowNostr.signEvent(ev);
+  const signEvent = (ev: EventTemplate) => activeSigner().signEvent(ev);
   const includeAuthorizationScheme = true;
 
   return getToken(uploadApiUrl, method, signEvent, includeAuthorizationScheme);

@@ -13,6 +13,7 @@ type PersistStatus = {
 type UsePersistStatus = {
   persistStatus: Accessor<PersistStatus>;
   loggedIn: () => void;
+  loggedOut: () => void;
   agreeToToS: (hostname: string) => void;
   didAgreeToToS: (hostname: string) => boolean;
 };
@@ -39,6 +40,10 @@ const usePersistStatus = (): UsePersistStatus => {
     setPersistStatus((current) => ({ ...current, loggedIn: true }));
   };
 
+  const loggedOut = () => {
+    setPersistStatus((current) => ({ ...current, loggedIn: false }));
+  };
+
   const agreeToToS = (hostname: string) => {
     setPersistStatus('agreements', (current) => ({ ...current, [hostname]: true }));
   };
@@ -51,6 +56,7 @@ const usePersistStatus = (): UsePersistStatus => {
       ...persistStatus,
     }),
     loggedIn,
+    loggedOut,
     agreeToToS,
     didAgreeToToS,
   };

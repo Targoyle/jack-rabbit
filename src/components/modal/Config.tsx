@@ -21,6 +21,7 @@ import FileServerSection from '@/components/modal/config/posting/FileServerSecti
 import BackupSection from '@/components/modal/config/profile/BackupSection';
 import ProfileSection from '@/components/modal/config/profile/ProfileSection';
 import RelayConfig from '@/components/modal/config/relays/RelayConfig';
+import SignerSection from '@/fork/signer/SignerSection';
 import { useTranslation } from '@/i18n/useTranslation';
 
 type ConfigProps = {
@@ -39,6 +40,7 @@ const ConfigUI = (props: ConfigProps) => {
         <>
           <ProfileSection />
           <BackupSection />
+          <SignerSection />
         </>
       ),
     },

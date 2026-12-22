@@ -1,12 +1,16 @@
 import '@/types/nostr.d';
 import { createRoot, createSignal, onMount, type Accessor } from 'solid-js';
 
+import { localSession, signerKind } from '@/nostr/signer/signerStore';
+
 let asking = false;
 const [pubkey, setPubkey] = createRoot(() => createSignal<string | undefined>(undefined));
 
 // TODO 失敗したときに通知等を表示したい
 const usePubkey = (): Accessor<string | undefined> => {
   onMount(() => {
+    // The local signer already told us the public key.
+    if (signerKind() === 'local') return;
     if (pubkey() != null) return;
 
     let count = 0;
@@ -39,7 +43,7 @@ const usePubkey = (): Accessor<string | undefined> => {
     }, 200);
   });
 
-  return pubkey;
+  return () => (signerKind() === 'local' ? localSession()?.pubkey : pubkey());
 };
 
 export default usePubkey;

@@ -5,8 +5,10 @@ import { useNavigate } from '@solidjs/router';
 import SignerExtensions from '@/components/SignerExtensions';
 import SafeLink from '@/components/utils/SafeLink';
 import { repositoryUrl, sourceUrl, upstreamUrl } from '@/fork/forkInfo';
+import SecretKeyLogin from '@/fork/signer/SecretKeyLogin';
 import usePersistStatus from '@/hooks/usePersistStatus';
 import { useTranslation } from '@/i18n/useTranslation';
+import { loginWithExtension, needsSecretKey } from '@/nostr/signer/signerStore';
 import resolveAsset from '@/utils/resolveAsset';
 
 type SignerStatus = 'checking' | 'available' | 'unavailable';
@@ -45,8 +47,13 @@ const Hello: Component = () => {
     navigate('/');
   };
 
+  const handleExtensionLogin = () => {
+    loginWithExtension();
+    handleLogin();
+  };
+
   onMount(() => {
-    if (persistStatus().loggedIn) {
+    if (persistStatus().loggedIn && !needsSecretKey()) {
       navigate('/');
     }
   });
@@ -73,8 +80,8 @@ const Hello: Component = () => {
             <p>{i18n.t('hello.signerChecking')}</p>
           </Match>
           <Match when={signerStatus() === 'unavailable'}>
-            <h2 class="font-bold">{i18n.t('hello.signerUnavailable')}</h2>
-            <p>{i18n.t('hello.signerUnavailableMessage')}</p>
+            <h2 class="font-bold">{i18n.t('fork.signer.extensionNotFound')}</h2>
+            <p>{i18n.t('fork.signer.extensionNotFoundMessage')}</p>
             <SignerExtensions />
             <div class="flex flex-col items-center gap-2">
               <p class="text-sm">{i18n.t('hello.reloadAfterInstall')}</p>
@@ -89,12 +96,13 @@ const Hello: Component = () => {
           <Match when={signerStatus() === 'available'}>
             <button
               class="rounded-sm bg-primary p-4 text-lg font-bold text-primary-fg hover:shadow-md"
-              onClick={handleLogin}
+              onClick={handleExtensionLogin}
             >
               {i18n.t('hello.loginWithSigner')}
             </button>
           </Match>
         </Switch>
+        <SecretKeyLogin onLogin={handleLogin} />
       </div>
       <p class="mt-4 text-xs text-fg-secondary">
         Copyright &copy; 2023, 2024{' '}

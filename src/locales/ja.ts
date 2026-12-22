@@ -1,3 +1,4 @@
+import { forkJa } from '@/fork/locales';
 import stripMargin from '@/utils/stripMargin';
 
 export default {
@@ -288,4 +289,5 @@ export default {
     howToMigrateSettings: '設定の移行方法について',
     close: '閉じる',
   },
+  fork: forkJa,
 };

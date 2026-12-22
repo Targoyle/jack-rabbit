@@ -8,11 +8,36 @@
 import { detectCapabilities } from '@/wasm/capabilities';
 import { selectTier, WasmTiers, type WasmFeatureSupport, type WasmTier } from '@/wasm/tiers';
 
-/** crates/core が wasm-bindgen で公開している関数 */
+/**
+ * 秘密鍵での署名と NIP-04 の関数（crates/core/src/signer.rs）。署名用の Worker だけが使う。
+ * 想定できる失敗では undefined を返す。例外は、wasm の異常終了だけを意味する。
+ */
+export type SignerExports = {
+  signerLogin: (secret: Uint8Array) => string | undefined;
+  signerPublicKey: () => string | undefined;
+  signerLogout: () => void;
+  signerSign: (id: Uint8Array, auxRand: Uint8Array) => Uint8Array | undefined;
+  signerNip04Encrypt: (peer: Uint8Array, plaintext: string, iv: Uint8Array) => string | undefined;
+  signerNip04Decrypt: (peer: Uint8Array, payload: string) => string | undefined;
+};
+
+/** crates/core が wasm-bindgen で公開している関数。署名の関数は、古い wasm には無い。 */
 export type CoreModule = {
   buildFeatures: () => string;
   scanTextNotes: (data: Uint8Array, lengths: Uint32Array) => Uint32Array;
-};
+} & Partial<SignerExports>;
+
+const signerExportNames = [
+  'signerLogin',
+  'signerPublicKey',
+  'signerLogout',
+  'signerSign',
+  'signerNip04Encrypt',
+  'signerNip04Decrypt',
+] as const satisfies (keyof SignerExports)[];
+
+export const hasSignerExports = (core: CoreModule): core is CoreModule & SignerExports =>
+  signerExportNames.every((name) => typeof core[name] === 'function');
 
 export type WasmSource = BufferSource | WebAssembly.Module | URL | string | Response;
 
@@ -68,7 +93,9 @@ const fetchManifest = async (baseUrl: URL): Promise<WasmManifest | undefined> =>
   }
 };
 
-const defaultBaseUrl = (): URL => new URL(`${import.meta.env.BASE_URL}wasm/`, window.location.href);
+/** wasm の生成物の置き場所。window を使うので、Worker にはメインスレッドで求めた値を渡す。 */
+export const defaultBaseUrl = (): URL =>
+  new URL(`${import.meta.env.BASE_URL}wasm/`, window.location.href);
 
 /**
  * 実行環境に合う階層の wasm を読み込む。

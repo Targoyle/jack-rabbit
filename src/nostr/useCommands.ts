@@ -6,16 +6,14 @@ import {
   type UnsignedEvent,
 } from 'nostr-tools/pure';
 
+import { activeSigner } from '@/nostr/signer/signerStore';
 import usePool from '@/nostr/usePool';
 
 export const signEvent = async (unsignedEvent: UnsignedEvent): Promise<VerifiedEvent> => {
   const id = getEventHash(unsignedEvent);
   const preSignedEvent: UnsignedEvent & { id: string } = { ...unsignedEvent, id };
 
-  if (window.nostr == null) {
-    throw new Error('NIP-07 implementation not found');
-  }
-  const signedEvent = await window.nostr.signEvent(preSignedEvent);
+  const signedEvent = await activeSigner().signEvent(preSignedEvent);
 
   if (!(signedEvent.id === id && verifyEvent(signedEvent))) {
     throw new Error('nostr.signEvent returned invalid data');
@@ -24,26 +22,11 @@ export const signEvent = async (unsignedEvent: UnsignedEvent): Promise<VerifiedE
   return signedEvent;
 };
 
-export const encrypt = async (pubkey: string, content: string): Promise<string> => {
-  if (window.nostr == null) {
-    throw new Error('NIP-07 implementation not found');
-  }
-  if (window.nostr.nip04 == null) {
-    throw new Error('NIP-04 implementation not found');
-  }
-  return window.nostr.nip04.encrypt(pubkey, content);
-};
+export const encrypt = async (pubkey: string, content: string): Promise<string> =>
+  activeSigner().nip04Encrypt(pubkey, content);
 
-export const decrypt = async (pubkey: string, encryptedContent: string): Promise<string> => {
-  if (window.nostr == null) {
-    throw new Error('NIP-07 implementation not found');
-  }
-  if (window.nostr.nip04 == null) {
-    throw new Error('NIP-04 implementation not found');
-  }
-
-  return window.nostr.nip04.decrypt(pubkey, encryptedContent);
-};
+export const decrypt = async (pubkey: string, encryptedContent: string): Promise<string> =>
+  activeSigner().nip04Decrypt(pubkey, encryptedContent);
 
 const useCommands = () => {
   const pool = usePool();

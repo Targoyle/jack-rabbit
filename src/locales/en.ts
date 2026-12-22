@@ -1,3 +1,4 @@
+import { forkEn } from '@/fork/locales';
 import stripMargin from '@/utils/stripMargin';
 
 import type ja from '@/locales/ja';
@@ -292,4 +293,5 @@ export default {
     howToMigrateSettings: 'How to migrate settings',
     close: 'Close',
   },
+  fork: forkEn,
 } satisfies typeof ja;

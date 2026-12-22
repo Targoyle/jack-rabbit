@@ -10,6 +10,7 @@ import useColorTheme from '@/hooks/useColorTheme';
 import usePersistStatus from '@/hooks/usePersistStatus';
 import i18nextInstance from '@/i18n/i18n';
 import { I18NextProvider } from '@/i18n/useTranslation';
+import { needsSecretKey } from '@/nostr/signer/signerStore';
 
 const Hello = lazy(() => import('@/pages/Hello'));
 const Home = lazy(() => import('@/pages/Home'));
@@ -38,7 +39,7 @@ const EntryPoint: Component = () => {
   const { persistStatus } = usePersistStatus();
 
   return (
-    <Show when={persistStatus().loggedIn} fallback={<Hello />}>
+    <Show when={persistStatus().loggedIn && !needsSecretKey()} fallback={<Hello />}>
       <Home />
     </Show>
   );

@@ -99,14 +99,19 @@ const detectHardwareConcurrency = (): number => {
   return Number.isInteger(value) && value > 0 ? value : 1;
 };
 
+/** wasm の階層を選ぶのに必要な機能だけを、同期的に調べる。GPU の応答を待たない。 */
+export const detectWasmFeatures = (): Pick<Capabilities, 'wasm' | 'simd' | 'relaxedSimd'> => ({
+  wasm: hasWasm(),
+  simd: validate(simdProbe),
+  relaxedSimd: validate(relaxedSimdProbe),
+});
+
 export const detectCapabilities = async (): Promise<Capabilities> => {
   const wasmThreads = validate(threadsProbe) && typeof SharedArrayBuffer !== 'undefined';
   const crossOriginIsolated = Reflect.get(globalThis, 'crossOriginIsolated') === true;
 
   return {
-    wasm: hasWasm(),
-    simd: validate(simdProbe),
-    relaxedSimd: validate(relaxedSimdProbe),
+    ...detectWasmFeatures(),
     wasmThreads,
     crossOriginIsolated,
     sharedMemoryThreads: wasmThreads && crossOriginIsolated,

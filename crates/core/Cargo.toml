@@ -11,3 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 wasm-bindgen.workspace = true
+k256.workspace = true
+aes.workspace = true
+cbc.workspace = true
+base64ct.workspace = true
+zeroize.workspace = true
