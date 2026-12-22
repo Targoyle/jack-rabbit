@@ -23,7 +23,7 @@ const MentionedEventDisplay = (props: MentionedEventDisplayProps) => (
             eventId={props.mentionedEvent.eventId}
             embedding={false}
             actions={false}
-            ensureKinds={[Kind.ShortTextNote]}
+            ensureKinds={[Kind.ShortTextNote, Kind.ChannelMessage]}
           />
         )}
       </LazyLoad>

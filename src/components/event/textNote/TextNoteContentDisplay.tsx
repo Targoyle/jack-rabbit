@@ -100,7 +100,7 @@ const TextNoteContentDisplay = (props: TextNoteContentDisplayProps) => {
                   eventId={item.data.data}
                   actions={false}
                   embedding={false}
-                  ensureKinds={[Kind.ShortTextNote]}
+                  ensureKinds={[Kind.ShortTextNote, Kind.ChannelMessage]}
                 />
               </div>
             );

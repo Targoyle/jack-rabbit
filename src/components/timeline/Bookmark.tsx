@@ -41,7 +41,10 @@ const Bookmark: Component<BookmarkProps> = (props) => {
     <For each={[...bookmarkedEventIds(), ...bookmarkedEventIdsPrivate()]}>
       {(eventId) => (
         <ColumnItem>
-          <EventDisplayById eventId={eventId} ensureKinds={[Kind.ShortTextNote]} />
+          <EventDisplayById
+            eventId={eventId}
+            ensureKinds={[Kind.ShortTextNote, Kind.ChannelMessage]}
+          />
         </ColumnItem>
       )}
     </For>

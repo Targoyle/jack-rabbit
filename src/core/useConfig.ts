@@ -306,7 +306,7 @@ const useConfig = (): UseConfig => {
   });
 
   const hasMutedKeyword = (event: NostrEvent) => {
-    if (event.kind === Kind.ShortTextNote) {
+    if (event.kind === Kind.ShortTextNote || event.kind === Kind.ChannelMessage) {
       const regex = mutedKeywordsRegex();
       if (regex == null) return false;
       return regex.test(event.content);
@@ -346,7 +346,7 @@ const useConfig = (): UseConfig => {
       isPubkeyMuted(event.pubkey) ||
       isMutedThread(event.id) ||
       ev.taggedPubkeys().some(isPubkeyMuted) ||
-      (event.kind === Kind.ShortTextNote && hasMutedKeyword(event)) ||
+      hasMutedKeyword(event) ||
       (event.kind === Kind.Reaction && hasMutedReaction(event)) ||
       ev.taggedEventIds().some((eventId) => isMutedThread(eventId))
     );

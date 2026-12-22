@@ -8,6 +8,7 @@ import { type Event as NostrEvent } from 'nostr-tools/pure';
 import Repost from '@/components/event/Repost';
 import TextNote from '@/components/event/TextNote';
 import EventLink from '@/components/EventLink';
+import ChannelMessageDisplay from '@/fork/channel/ChannelMessageDisplay';
 import { useTranslation } from '@/i18n/useTranslation';
 
 export type EventDisplayProps = {
@@ -45,6 +46,9 @@ const EventDisplay: Component<EventDisplayProps> = (props) => {
       </Match>
       <Match when={props.event.kind === Kind.Repost}>
         <Repost event={props.event} />
+      </Match>
+      <Match when={props.event.kind === Kind.ChannelMessage}>
+        <ChannelMessageDisplay event={props.event} embedding={props.actions} />
       </Match>
     </Switch>
   );
