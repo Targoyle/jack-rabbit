@@ -78,6 +78,7 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 - `docs/wasm-tiers.md`：wasm の階層、機能検出、スレッドと WebGPU の前提、処理を足す手順
 - `docs/websocket-exhaustion.md`：WebSocket がつながらなくなる問題の原因と対策
 - `docs/local-signer.md`：秘密鍵でのログインの仕組み、秘密鍵がある場所、防げることと防げないこと
+- `docs/mobile-post-form.md`：スマートフォンの投稿フォームの配置と、キーボードの高さの扱い
 - `docs/feedback.md`：バグ報告で送る内容と、受け取るサーバーの仕様
 - `docs/upstream-sync.md`：上流の取り込み方と、フォークが変更した上流のファイルの一覧
 - `docs/licensing/README.md`：ライセンス調査の結論、許可リスト、未決事項

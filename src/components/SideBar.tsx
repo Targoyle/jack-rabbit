@@ -39,6 +39,7 @@ import NotePostForm from '@/components/NotePostForm';
 import usePopup from '@/components/utils/usePopup';
 import { type ColumnType, createSearchColumn } from '@/core/column';
 import useConfig from '@/core/useConfig';
+import MobilePostFormSheet from '@/fork/posting/MobilePostFormSheet';
 import { useHandleCommand, useRequestCommand } from '@/hooks/useCommandBus';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -353,13 +354,7 @@ const SideBar: Component = () => {
           </div>
         }
       >
-        <div
-          class="bottom-[env(safe-area-inset-bottom)] left-20 z-10 w-[calc(100vw-8rem)] rounded-md border-t border-border bg-r-sidebar px-2 pt-2 shadow-sm"
-          classList={{
-            absolute: formOpened() || config().keepOpenPostForm,
-            hidden: !(formOpened() || config().keepOpenPostForm),
-          }}
-        >
+        <MobilePostFormSheet opened={formOpened()} pinned={config().keepOpenPostForm}>
           <NotePostForm
             textAreaRef={(el) => {
               textAreaRef = el;
@@ -367,7 +362,7 @@ const SideBar: Component = () => {
             closable
             onClose={closeForm}
           />
-        </div>
+        </MobilePostFormSheet>
       </Show>
       <Show when={configOpened()}>
         <Config onClose={() => setConfigOpened(false)} />
