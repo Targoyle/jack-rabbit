@@ -1,8 +1,18 @@
 import * as Kind from 'nostr-tools/kinds';
-import { naddrEncode, neventEncode, noteEncode, npubEncode } from 'nostr-tools/nip19';
+import {
+  naddrEncode,
+  neventEncode,
+  noteEncode,
+  nprofileEncode,
+  npubEncode,
+} from 'nostr-tools/nip19';
 import { describe, expect, it } from 'vitest';
 
-import { quotedAuthorsOf, replyRecipientsOf } from '@/fork/embed/replyRecipients';
+import {
+  mentionedPubkeysOf,
+  quotedAuthorsOf,
+  replyRecipientsOf,
+} from '@/fork/embed/replyRecipients';
 import TextNote from '@/nostr/event/TextNote';
 
 const author = '1'.repeat(64);
@@ -69,7 +79,29 @@ describe('replyRecipientsOf', () => {
     expect(recipients(event)).toEqual([]);
   });
 
-  it('keeps the people who are tagged for another reason', () => {
+  it('leaves out a person mentioned in the content', () => {
+    const event = note(`hello nostr:${npubEncode(mentioned)}`, [['p', mentioned, '', 'mention']]);
+    expect(recipients(event)).toEqual([]);
+  });
+
+  it('leaves out a person mentioned by nprofile or without the prefix', () => {
+    const other = '2'.repeat(64);
+    const event = note(
+      `nostr:${nprofileEncode({ pubkey: mentioned, relays: ['wss://relay.example/'] })} ${npubEncode(other)}`,
+      [
+        ['p', mentioned],
+        ['p', other],
+      ],
+    );
+    expect(recipients(event)).toEqual([]);
+  });
+
+  it('leaves out a person mentioned by the index of the tag', () => {
+    const event = note('hello #[0]', [['p', mentioned]]);
+    expect(recipients(event)).toEqual([]);
+  });
+
+  it('leaves out both the quoted author and the mentioned person', () => {
     const event = note(
       `nostr:${npubEncode(mentioned)} nostr:${neventEncode({ id: quotedEventId })}`,
       [
@@ -78,17 +110,34 @@ describe('replyRecipientsOf', () => {
         ['p', mentioned],
       ],
     );
-    expect(recipients(event)).toEqual([mentioned]);
+    expect(recipients(event)).toEqual([]);
+  });
+
+  it('keeps the people who are tagged for no reason that the post tells', () => {
+    const event = note(
+      `nostr:${npubEncode(mentioned)} nostr:${neventEncode({ id: quotedEventId })}`,
+      [
+        ['q', quotedEventId, '', quoted],
+        ['p', quoted],
+        ['p', mentioned],
+        ['p', parent],
+      ],
+    );
+    expect(recipients(event)).toEqual([parent]);
   });
 
   it('keeps everyone when the post is a reply', () => {
-    const event = note(`nostr:${neventEncode({ id: quotedEventId })}`, [
-      ['e', parentEventId, '', 'root'],
-      ['q', quotedEventId, '', quoted],
-      ['p', parent],
-      ['p', quoted],
-    ]);
-    expect(recipients(event)).toEqual([parent, quoted]);
+    const event = note(
+      `nostr:${npubEncode(mentioned)} nostr:${neventEncode({ id: quotedEventId })}`,
+      [
+        ['e', parentEventId, '', 'root'],
+        ['q', quotedEventId, '', quoted],
+        ['p', parent],
+        ['p', quoted],
+        ['p', mentioned],
+      ],
+    );
+    expect(recipients(event)).toEqual([parent, quoted, mentioned]);
   });
 
   it('keeps the person when the post does not tell who wrote the quoted event', () => {
@@ -109,6 +158,16 @@ describe('replyRecipientsOf', () => {
       ['q', quotedEventId, '', quoted],
     ]);
     expect(recipients(event)).toEqual([]);
+  });
+});
+
+describe('mentionedPubkeysOf', () => {
+  it('does not take the author of a quoted event as mentioned', () => {
+    const event = note(`nostr:${neventEncode({ id: quotedEventId, author: quoted })} #[0] #[1]`, [
+      ['e', quotedEventId],
+      ['t', 'tag'],
+    ]);
+    expect(mentionedPubkeysOf(event.parsed())).toEqual(new Set());
   });
 });
 

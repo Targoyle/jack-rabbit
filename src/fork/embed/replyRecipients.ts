@@ -47,11 +47,36 @@ export const quotedAuthorsOf = (tags: string[][], parsed: ParsedTextNoteResolved
 };
 
 /**
+ * Pubkeys of the people that the content of a post mentions.
+ *
+ * NIP-27 lets a client add a `p` tag for a mentioned profile, to notify that person.
+ * Such a `p` tag does not mean that the post replies to that person either.
+ *
+ * - `npub` and `nprofile` in the content, with or without the `nostr:` prefix.
+ * - `#[n]` that refers to a `p` tag (NIP-08, the older way to mention).
+ */
+export const mentionedPubkeysOf = (parsed: ParsedTextNoteResolved): Set<string> => {
+  const pubkeys = new Set<string>();
+
+  parsed.forEach((node) => {
+    if (node.type === 'Bech32Entity') {
+      if (node.data.type === 'npub') pubkeys.add(node.data.data);
+      else if (node.data.type === 'nprofile') pubkeys.add(node.data.data.pubkey);
+    } else if (node.type === 'TagReferenceResolved' && node.reference?.type === 'MentionedUser') {
+      pubkeys.add(node.reference.pubkey);
+    }
+  });
+
+  return pubkeys;
+};
+
+/**
  * The people that the "replying to" line of a post names.
  *
  * A reply names everyone in its `p` tags, as upstream does.
- * A post that is not a reply leaves out the authors of what it quotes:
- * they are tagged to be notified of the quote, and the quote itself shows who they are.
+ * A post that is not a reply leaves out the authors of what it quotes and the people it mentions:
+ * they are tagged to be notified, and the content itself shows who they are.
+ * Whoever is tagged for no reason that the post tells stays in the line.
  *
  * @param isReply whether the post has an event that it replies to
  */
@@ -59,7 +84,9 @@ export const replyRecipientsOf = (event: TextNoteLike, isReply: boolean): string
   const tagged = event.taggedPubkeys();
   if (isReply || tagged.length === 0) return tagged;
 
-  const quoted = quotedAuthorsOf(event.tags, event.parsed());
-  if (quoted.size === 0) return tagged;
-  return tagged.filter((pubkey) => !quoted.has(pubkey));
+  const parsed = event.parsed();
+  const quoted = quotedAuthorsOf(event.tags, parsed);
+  const mentioned = mentionedPubkeysOf(parsed);
+  if (quoted.size === 0 && mentioned.size === 0) return tagged;
+  return tagged.filter((pubkey) => !quoted.has(pubkey) && !mentioned.has(pubkey));
 };
