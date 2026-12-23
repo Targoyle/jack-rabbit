@@ -56,21 +56,21 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 
 ## 地図
 
-| 場所                | 中身                                                                                                                                                                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`              | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面                                                                                                                                                                     |
-| `src/wasm/`         | フォークで足した、wasm の読み込みと機能検出                                                                                                                                                                                                   |
-| `src/fork/`         | フォークで足した、名前やソースのリンクなどの情報。文言（`locales/`）、バグ報告（`feedback/`）、秘密鍵のログインの画面（`signer/`）、チャンネルの発言の表示（`channel/`）、投稿に埋め込む表示（`embed/`）、新しいバージョンの通知（`update/`） |
-| `src/nostr/pool/`   | フォークで足した、リレーへの接続の管理（再接続、ページが戻ったときの点検、使わなくなったリレーの切断）と署名検証の Worker 化                                                                                                                  |
-| `src/nostr/signer/` | フォークで足した、署名の切り替え（NIP-07 と、秘密鍵を持つ Worker）                                                                                                                                                                            |
-| `crates/core/`      | 投稿の本文の解析を wasm にする Rust のクレート（`jack-rabbit-core`）                                                                                                                                                                          |
-| `crates/signer/`    | 秘密鍵での署名を wasm にする Rust のクレート（`jack-rabbit-signer`）。署名用の Worker だけが読み込む                                                                                                                                          |
-| `crates/bech32/`    | 上の 2 つが使う bech32 の部品（`jack-rabbit-bech32`）                                                                                                                                                                                         |
-| `scripts/`          | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs`、`buildSite.mjs`、`rustLicenses.mjs`、`bundledNotices.mjs`（補う許諾文は `licenses/`）、計測用 2 本                                                                          |
-| `tools/`            | 開発用の Python スクリプト（uv）                                                                                                                                                                                                              |
-| `public/wasm/`      | wasm の生成物（git 管理外）                                                                                                                                                                                                                   |
-| `docs/`             | 手順と参照情報（下の索引）                                                                                                                                                                                                                    |
-| `HANDOFF.md`        | 今の状態と次の一手                                                                                                                                                                                                                            |
+| 場所                | 中身                                                                                                                                                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`              | 上流のアプリ本体。`src/nostr/` がリレーとの通信、`src/components/` が画面                                                                                                                                                                                                              |
+| `src/wasm/`         | フォークで足した、wasm の読み込みと機能検出                                                                                                                                                                                                                                            |
+| `src/fork/`         | フォークで足した、名前やソースのリンクなどの情報。文言（`locales/`）、バグ報告（`feedback/`）、秘密鍵のログインの画面（`signer/`）、チャンネルの発言の表示（`channel/`）、投稿に埋め込む表示（`embed/`）、新しいバージョンの通知（`update/`）、アップロード前の画像の変換（`upload/`） |
+| `src/nostr/pool/`   | フォークで足した、リレーへの接続の管理（再接続、ページが戻ったときの点検、使わなくなったリレーの切断）と署名検証の Worker 化                                                                                                                                                           |
+| `src/nostr/signer/` | フォークで足した、署名の切り替え（NIP-07 と、秘密鍵を持つ Worker）                                                                                                                                                                                                                     |
+| `crates/core/`      | 投稿の本文の解析を wasm にする Rust のクレート（`jack-rabbit-core`）                                                                                                                                                                                                                   |
+| `crates/signer/`    | 秘密鍵での署名を wasm にする Rust のクレート（`jack-rabbit-signer`）。署名用の Worker だけが読み込む                                                                                                                                                                                   |
+| `crates/bech32/`    | 上の 2 つが使う bech32 の部品（`jack-rabbit-bech32`）                                                                                                                                                                                                                                  |
+| `scripts/`          | ビルド用の Node スクリプト。フォークで足したのは `buildWasm.mjs`、`buildSite.mjs`、`rustLicenses.mjs`、`bundledNotices.mjs`（補う許諾文は `licenses/`）、計測用 2 本                                                                                                                   |
+| `tools/`            | 開発用の Python スクリプト（uv）                                                                                                                                                                                                                                                       |
+| `public/wasm/`      | wasm の生成物（git 管理外）                                                                                                                                                                                                                                                            |
+| `docs/`             | 手順と参照情報（下の索引）                                                                                                                                                                                                                                                             |
+| `HANDOFF.md`        | 今の状態と次の一手                                                                                                                                                                                                                                                                     |
 
 ### 索引
 
@@ -78,6 +78,7 @@ jack-rabbit は、Nostr クライアント [Rabbit](https://github.com/syusui-s/
 - `docs/wasm-tiers.md`：wasm の階層、機能検出、スレッドと WebGPU の前提、処理を足す手順
 - `docs/websocket-exhaustion.md`：WebSocket がつながらなくなる問題の原因と対策
 - `docs/local-signer.md`：秘密鍵でのログインの仕組み、秘密鍵がある場所、防げることと防げないこと
+- `docs/upload-conversion.md`：画像を手元で変換してから、そのまま保存させる仕組みと、サーバーに任せる場合
 - `docs/mobile-post-form.md`：スマートフォンの投稿フォームの配置と、キーボードの高さの扱い
 - `docs/feedback.md`：バグ報告で送る内容と、受け取るサーバーの仕様
 - `docs/upstream-sync.md`：上流の取り込み方と、フォークが変更した上流のファイルの一覧

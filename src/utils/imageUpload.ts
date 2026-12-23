@@ -7,6 +7,7 @@ import { getToken } from 'nostr-tools/nip98';
 import { type EventTemplate } from 'nostr-tools/pure';
 import { z } from 'zod';
 
+import { preparePassThrough, sendPassThrough } from '@/fork/upload/passThrough';
 import { activeSigner } from '@/nostr/signer/signerStore';
 import sleep from '@/utils/sleep';
 
@@ -27,6 +28,7 @@ export type UploadFileProps = {
   file: File;
   authorizationHeader: string;
   media_type?: 'avatar' | 'banner';
+  noTransform?: boolean;
 };
 
 export const defaultFileServers = [
@@ -108,6 +110,9 @@ export const uploadFile = async (
   body.set('file', props.file);
   body.set('content_type', props.file.type);
   body.set('size', props.file.size.toString(10));
+  if (props.noTransform) {
+    body.set('no_transform', 'true');
+  }
 
   const headers = new Headers();
   if (props.authorizationHeader != null) {
@@ -173,10 +178,13 @@ export const uploadFileStorage = async ({
 }: UploadFileStorageParams): Promise<PromiseSettledResult<FileUploadResponse>[]> => {
   const serverConfig = await getServerConfig(serverUrl);
   const uploadApiUrl = buildApiUrl(serverConfig.api_url, serverUrl);
+  const convertedFiles = await preparePassThrough(files, serverUrl, serverConfig.plans);
   const authorizationHeader = await getAuthorizationHeader(uploadApiUrl);
 
-  const promises = Array.from(files).map(async (file) =>
-    uploadFile(uploadApiUrl, { authorizationHeader, file }),
+  const promises = Array.from(files).map(async (original, i) =>
+    sendPassThrough(original, convertedFiles[i], (file, noTransform) =>
+      uploadFile(uploadApiUrl, { authorizationHeader, file, noTransform }),
+    ),
   );
 
   return Promise.allSettled(promises);

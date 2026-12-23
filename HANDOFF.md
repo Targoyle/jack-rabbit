@@ -1,6 +1,6 @@
 # HANDOFF.md
 
-## 現在地（2026-12-23 更新）
+## 現在地（2026-12-24 更新）
 
 ### 状態
 
@@ -42,7 +42,9 @@
   新しく使い始めるときの初期設定に入る。保存済みの設定には足されない。日本語のカラム用の一覧は変えていない。
 - 投稿フォームのファイルを選ぶボタンから、動画と音楽も選べる（`src/components/NotePostForm.tsx` の `accept`）。ボタンの見た目は上流のままで、文言は「メディアを投稿」にした（`src/fork/locales/posting.ts`）。
   画像の 4 種類を 1 つずつ並べたまま残すのは、iOS の Safari に、HEIC の写真を JPEG へ変換させるためである（`docs/upstream-sync.md` の表）。
-  アプリの動作で上流と異なるのは、ここまでの 16 点である。
+- nostr.build へ送る画像は、サーバーと同じ変換を手元で済ませ、`no_transform` を付けて送る（`src/fork/upload/`、`docs/upload-conversion.md`）。
+  無料アカウントの、動かない画像だけが対象で、動画、GIF、有料プラン、ほかのサーバーは今までどおり。手元では、サーバーの応答を差し替えて確認した。実際の投稿での確認は残っている。
+  アプリの動作で上流と異なるのは、ここまでの 17 点である。
 - 名前を「JackRabbit」にし、ウサギのアイコンに 8 ビット風のサングラスをかけた（`tools/make_icons.py` で生成）。
 - https://jackrabbit.sabotenism.cc/ で公開している。公開用のビルドは `scripts/buildSite.mjs` で作る。
   「ソースコード」のリンクは、GitHub のリポジトリを指す。どの commit のビルドかは About に表示する。その commit がリポジトリにあるように、公開する前に push する。
