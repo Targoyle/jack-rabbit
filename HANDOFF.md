@@ -37,9 +37,12 @@
   `index.html` の `#root` も `sticky` で、画面の高さと背景色を持つ。iPad は、最初の操作のあとは上端の固定の要素を再判定しないので、ログイン画面の時点からある要素が要る。
 - スマートフォンの投稿フォームを、画面の幅いっぱいで、キーボードのすぐ上に出す（`src/fork/posting/`、`docs/mobile-post-form.md`）。
   手元では、WebKit で `visualViewport` の値を差し替えて確認した。実機のキーボードでの確認は残っている。
+- リレーの情報のカードで、`software` が `http:` か `https:` の URL なら、GitHub 以外もリンクにする（`src/utils/url.ts` の `softwareToHomepageUrl`）。
+- 標準のリレーに `wss://swallow.sabotenism.cc` を足した（`src/core/relayUrls.ts` の `relaysGlobal`）。
+  新しく使い始めるときの初期設定に入る。保存済みの設定には足されない。日本語のカラム用の一覧は変えていない。
 - 投稿フォームのファイルを選ぶボタンから、動画と音楽も選べる（`src/components/NotePostForm.tsx` の `accept`）。ボタンの見た目は上流のままで、文言は「メディアを投稿」にした（`src/fork/locales/posting.ts`）。
   画像の 4 種類を 1 つずつ並べたまま残すのは、iOS の Safari に、HEIC の写真を JPEG へ変換させるためである（`docs/upstream-sync.md` の表）。
-  アプリの動作で上流と異なるのは、ここまでの 14 点である。
+  アプリの動作で上流と異なるのは、ここまでの 16 点である。
 - 名前を「JackRabbit」にし、ウサギのアイコンに 8 ビット風のサングラスをかけた（`tools/make_icons.py` で生成）。
 - https://jackrabbit.sabotenism.cc/ で公開している。公開用のビルドは `scripts/buildSite.mjs` で作る。
   「ソースコード」のリンクは、GitHub のリポジトリを指す。どの commit のビルドかは About に表示する。その commit がリポジトリにあるように、公開する前に push する。

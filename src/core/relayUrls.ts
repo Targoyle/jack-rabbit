@@ -3,6 +3,7 @@ export const relaysGlobal: string[] = [
   'wss://nos.lol',
   'wss://relay.snort.social',
   'relay.nostr.wirednet.jp',
+  'wss://swallow.sabotenism.cc',
 ];
 
 // 日本語タイムライン用のリレーリスト（日本国内限定・日本語中心のリレー）
