@@ -11,6 +11,7 @@ import NotePostForm from '@/components/NotePostForm';
 import Post from '@/components/Post';
 import { useTimelineContext } from '@/components/timeline/TimelineContext';
 import LazyLoad from '@/components/utils/LazyLoad';
+import { replyRecipientsOf } from '@/fork/embed/replyRecipients';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
 import { textNote } from '@/nostr/event';
@@ -38,6 +39,9 @@ const TextNote: Component<TextNoteProps> = (props) => {
   };
 
   const event = createMemo(() => textNote(props.event));
+  const replyToPubkeys = createMemo(() =>
+    replyRecipientsOf(event(), event().replyingToEvent() != null || event().rootEvent() != null),
+  );
 
   const embedding = () => props.embedding ?? true;
   const actions = () => props.actions ?? true;
@@ -79,10 +83,10 @@ const TextNote: Component<TextNoteProps> = (props) => {
                 </div>
               )}
             </Show>
-            <Show when={event().taggedPubkeys().length > 0}>
+            <Show when={replyToPubkeys().length > 0}>
               <div class="text-xs">
                 {i18n.t('post.replyToPre')}
-                <For each={event().taggedPubkeys()}>
+                <For each={replyToPubkeys()}>
                   {(replyToPubkey: string) => (
                     <button
                       class="max-w-full truncate pr-1 align-bottom text-link select-text hover:underline"

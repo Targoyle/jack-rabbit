@@ -12,6 +12,7 @@ import Post from '@/components/Post';
 import LazyLoad from '@/components/utils/LazyLoad';
 import ChannelMessage from '@/fork/channel/ChannelMessage';
 import useChannelName from '@/fork/channel/useChannelName';
+import { replyRecipientsOf } from '@/fork/embed/replyRecipients';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
 import useEvent from '@/nostr/useEvent';
@@ -62,6 +63,9 @@ const ChannelMessageDisplay: Component<ChannelMessageDisplayProps> = (props) => 
   const { showProfile } = useModalState();
 
   const event = createMemo(() => new ChannelMessage(props.event));
+  const replyToPubkeys = createMemo(() =>
+    replyRecipientsOf(event(), event().repliedMessageId() != null),
+  );
   const embedding = () => props.embedding ?? true;
 
   const repliedMessageId = (): string | undefined => {
@@ -84,10 +88,10 @@ const ChannelMessageDisplay: Component<ChannelMessageDisplayProps> = (props) => 
               </LazyLoad>
             )}
           </Show>
-          <Show when={event().taggedPubkeys().length > 0}>
+          <Show when={replyToPubkeys().length > 0}>
             <div class="text-xs">
               {i18n.t('post.replyToPre')}
-              <For each={event().taggedPubkeys()}>
+              <For each={replyToPubkeys()}>
                 {(pubkey) => (
                   <button
                     class="max-w-full truncate pr-1 align-bottom text-link select-text hover:underline"
