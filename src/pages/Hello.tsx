@@ -59,7 +59,7 @@ const Hello: Component = () => {
   });
 
   return (
-    <div class="mx-auto flex max-w-screen-sm flex-col items-center p-4 text-fg">
+    <div class="mx-auto flex max-w-screen-sm flex-col items-center p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-fg">
       <div class="flex flex-col items-center gap-4 rounded-sm p-4">
         <img src={resolveAsset('images/jack-rabbit_256.png')} width="96" alt="logo" height="96" />
         <h1 class="text-5xl font-black text-primary">
@@ -108,30 +108,39 @@ const Hello: Component = () => {
         </div>
         <SecretKeyLogin onLogin={handleLogin} />
       </div>
-      <p class="mt-4 text-xs text-fg-secondary">
-        Copyright &copy; 2023, 2024{' '}
-        <SafeLink class="underline hover:text-fg-tertiary" href="https://github.com/syusui-s/">
-          Shusui Moyatani
-        </SafeLink>{' '}
-        and{' '}
-        <SafeLink
-          class="underline hover:text-fg-tertiary"
-          href="https://github.com/syusui-s/rabbit/graphs/contributors"
-        >
-          Rabbit contributors
-        </SafeLink>
-      </p>
-      <p class="mt-1 text-xs text-fg-secondary">
-        Modifications copyright &copy; 2026 Targoyle and{' '}
-        <SafeLink class="underline hover:text-fg-tertiary" href={repositoryUrl}>
-          JackRabbit contributors
-        </SafeLink>
-      </p>
-      <p class="mt-1 text-xs text-fg-secondary">
-        <SafeLink class="underline hover:text-fg-tertiary" href={sourceUrl}>
-          Source code (AGPL-3.0-or-later)
-        </SafeLink>
-      </p>
+      <div class="mt-4 flex flex-col items-center gap-1.5 text-center text-xs text-fg-secondary">
+        <p>
+          <span class="inline-block">
+            Copyright &copy; 2023, 2024{' '}
+            <SafeLink class="underline hover:text-fg-tertiary" href="https://github.com/syusui-s/">
+              Shusui Moyatani
+            </SafeLink>
+          </span>{' '}
+          <span class="inline-block">
+            and{' '}
+            <SafeLink
+              class="underline hover:text-fg-tertiary"
+              href="https://github.com/syusui-s/rabbit/graphs/contributors"
+            >
+              Rabbit contributors
+            </SafeLink>
+          </span>
+        </p>
+        <p>
+          <span class="inline-block">Modifications copyright &copy; 2026 Targoyle</span>{' '}
+          <span class="inline-block">
+            and{' '}
+            <SafeLink class="underline hover:text-fg-tertiary" href={repositoryUrl}>
+              JackRabbit contributors
+            </SafeLink>
+          </span>
+        </p>
+        <p>
+          <SafeLink class="underline hover:text-fg-tertiary" href={sourceUrl}>
+            Source code (AGPL-3.0-or-later)
+          </SafeLink>
+        </p>
+      </div>
     </div>
   );
 };
