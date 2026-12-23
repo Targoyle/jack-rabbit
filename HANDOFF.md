@@ -34,9 +34,11 @@
   サイドバーとカラムの背景は画面の端まで届かせ、ボタンだけを安全領域（ノッチやホームインジケーター）の内側に置く。
   ホームと個別ページの外枠は `sticky` で、背景色を持つ。iOS 26 以降は、上端に固定の要素が無いと、ステータスバーの下の表示をぼかすためである。
   `index.html` の `#root` も `sticky` で、画面の高さと背景色を持つ。iPad は、最初の操作のあとは上端の固定の要素を再判定しないので、ログイン画面の時点からある要素が要る。
+- スマートフォンの投稿フォームを、画面の幅いっぱいで、キーボードのすぐ上に出す（`src/fork/posting/`、`docs/mobile-post-form.md`）。
+  手元では、WebKit で `visualViewport` の値を差し替えて確認した。実機のキーボードでの確認は残っている。
 - 投稿フォームのファイルを選ぶボタンから、動画と音楽も選べる（`src/components/NotePostForm.tsx` の `accept`）。ボタンの見た目は上流のままで、文言は「メディアを投稿」にした（`src/fork/locales/posting.ts`）。
   画像の 4 種類を 1 つずつ並べたまま残すのは、iOS の Safari に、HEIC の写真を JPEG へ変換させるためである（`docs/upstream-sync.md` の表）。
-  アプリの動作で上流と異なるのは、ここまでの 13 点である。
+  アプリの動作で上流と異なるのは、ここまでの 14 点である。
 - 名前を「JackRabbit」にし、ウサギのアイコンに 8 ビット風のサングラスをかけた（`tools/make_icons.py` で生成）。
 - https://jackrabbit.sabotenism.cc/ で公開している。公開用のビルドは `scripts/buildSite.mjs` で作る。
   「ソースコード」のリンクは、GitHub のリポジトリを指す。どの commit のビルドかは About に表示する。その commit がリポジトリにあるように、公開する前に push する。
