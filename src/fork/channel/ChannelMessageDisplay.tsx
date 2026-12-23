@@ -90,7 +90,7 @@ const ChannelMessageDisplay: Component<ChannelMessageDisplayProps> = (props) => 
               <For each={event().taggedPubkeys()}>
                 {(pubkey) => (
                   <button
-                    class="pr-1 text-link select-text hover:underline"
+                    class="max-w-full truncate pr-1 align-bottom text-link select-text hover:underline"
                     onClick={(ev) => {
                       ev.stopPropagation();
                       showProfile(pubkey);

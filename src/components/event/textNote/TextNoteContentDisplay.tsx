@@ -15,6 +15,7 @@ import useEmojiPopup from '@/components/useEmojiPopup';
 import SafeLink from '@/components/utils/SafeLink';
 import { createRelaysColumn, createSearchColumn } from '@/core/column';
 import useConfig from '@/core/useConfig';
+import AddressDisplay from '@/fork/embed/AddressDisplay';
 import { useRequestCommand } from '@/hooks/useCommandBus';
 import {
   type ParsedTextNoteResolvedNode,
@@ -111,6 +112,9 @@ const TextNoteContentDisplay = (props: TextNoteContentDisplayProps) => {
                 <EventDisplayById eventId={item.data.data.id} actions={false} embedding={false} />
               </div>
             );
+          }
+          if (item.data.type === 'naddr' && props.embedding) {
+            return <AddressDisplay pointer={item.data.data} content={item.content} />;
           }
           if (item.data.type === 'npub') {
             return <MentionedUserDisplay pubkey={item.data.data} />;

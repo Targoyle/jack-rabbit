@@ -9,6 +9,7 @@ import Repost from '@/components/event/Repost';
 import TextNote from '@/components/event/TextNote';
 import EventLink from '@/components/EventLink';
 import ChannelMessageDisplay from '@/fork/channel/ChannelMessageDisplay';
+import ProfileEventDisplay from '@/fork/embed/ProfileEventDisplay';
 import { useTranslation } from '@/i18n/useTranslation';
 
 export type EventDisplayProps = {
@@ -49,6 +50,9 @@ const EventDisplay: Component<EventDisplayProps> = (props) => {
       </Match>
       <Match when={props.event.kind === Kind.ChannelMessage}>
         <ChannelMessageDisplay event={props.event} embedding={props.actions} />
+      </Match>
+      <Match when={props.event.kind === Kind.Metadata}>
+        <ProfileEventDisplay event={props.event} />
       </Match>
     </Switch>
   );

@@ -1,4 +1,4 @@
-import { Switch, Match, type Component, splitProps } from 'solid-js';
+import { Switch, Match, Show, type Component, splitProps } from 'solid-js';
 
 import EventDisplay from '@/components/event/EventDisplay';
 import { type EventDisplayProps } from '@/components/event/EventDisplay';
@@ -33,10 +33,12 @@ const EventDisplayById: Component<EventDisplayByIdProps> = (props) => {
   return (
     <Switch
       fallback={
-        <span>
-          {i18n.t('post.failedToFetchEvent')}
-          {props.eventId}
-        </span>
+        <div class="truncate">
+          {i18n.t('post.failedToFetchEvent')}{' '}
+          <Show when={localProps.eventId} keyed>
+            {(id) => <EventLink eventId={id} />}
+          </Show>
+        </div>
       }
     >
       <Match when={hidden()}>{null}</Match>
