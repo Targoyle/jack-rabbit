@@ -2,7 +2,7 @@ import assert from 'assert';
 
 import { describe, it } from 'vitest';
 
-import { isSafeUrl, thumbnailUrl } from '@/utils/url';
+import { isSafeUrl, softwareToHomepageUrl, thumbnailUrl } from '@/utils/url';
 
 describe('isSafeUrl', () => {
   describe('URLs likely safe', () => {
@@ -202,6 +202,44 @@ describe('isSafeUrl', () => {
         assert.equal(isSafeUrl(url), false);
       },
     );
+  });
+});
+
+describe('softwareToHomepageUrl', () => {
+  it.each([
+    ['git+https://github.com/hoytech/strfry.git', 'https://github.com/hoytech/strfry'],
+    [
+      'git+https://github.com/Targoyle/sabotenic-relay.git',
+      'https://github.com/Targoyle/sabotenic-relay',
+    ],
+    [
+      'git+https://git.sr.ht/~gheartsfield/nostr-rs-relay',
+      'https://git.sr.ht/~gheartsfield/nostr-rs-relay',
+    ],
+    ['git+http://example.com/relay.git', 'http://example.com/relay'],
+    ['https://github.com/Targoyle/sabotenic-relay', 'https://github.com/Targoyle/sabotenic-relay'],
+    [
+      'https://github.com/Targoyle/sabotenic-relay/',
+      'https://github.com/Targoyle/sabotenic-relay/',
+    ],
+    ['https://nostr.wine', 'https://nostr.wine'],
+    [' https://nostr.wine\n', 'https://nostr.wine'],
+  ])('should return a URL: %s', (software, expected) => {
+    assert.strictEqual(softwareToHomepageUrl(software), expected);
+  });
+
+  it.each([
+    'NFDB',
+    '',
+    'javascript:alert(1)',
+    'git+javascript:alert(1)',
+    'data:text/html,x',
+    'ftp://example.com/x',
+    'git+ssh://git@example.com/relay.git',
+    'https:example.com',
+    'https://',
+  ])('should return undefined: %s', (software) => {
+    assert.strictEqual(softwareToHomepageUrl(software), undefined);
   });
 });
 

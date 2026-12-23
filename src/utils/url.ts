@@ -229,11 +229,17 @@ export const parseYouTubeVideoUrl = (urlString: string): YouTubeVideo | null => 
   }
 };
 
-export const softwareToGitHostUrl = (gitUrl: string): string | undefined => {
-  const githubMatch = gitUrl.match(/^git\+https:\/\/github.com\/(\w+\/\w+)\.git$/);
-  if (githubMatch != null) {
-    const path = githubMatch[1];
-    return `https://github.com/${path}`;
+/**
+ * Turn `software` of a relay information document (NIP-11) into a URL to link to.
+ * NIP-11 defines it as the URL of the project's homepage, while relays such as strfry
+ * return a repository URL like `git+https://example.com/name.git`.
+ */
+export const softwareToHomepageUrl = (software: string): string | undefined => {
+  let url = software.trim();
+  if (url.startsWith('git+')) {
+    url = url.slice('git+'.length).replace(/\.git$/, '');
   }
-  return undefined;
+  // `isAbsoluteUrl` checks the protocol of the parsed URL. The pattern also rejects
+  // forms like `https:example.com`, which the parser accepts.
+  return /^https?:\/\//i.test(url) && isAbsoluteUrl(url) ? url : undefined;
 };

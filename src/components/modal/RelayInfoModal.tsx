@@ -6,7 +6,7 @@ import SafeLink from '@/components/utils/SafeLink';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
 import useRelayInfo from '@/nostr/useRelayInfo';
-import { softwareToGitHostUrl } from '@/utils/url';
+import { softwareToHomepageUrl } from '@/utils/url';
 
 export type RelayInfoModalProps = {
   relayUrl: string;
@@ -91,7 +91,7 @@ const RelayInfoModal: Component<RelayInfoModalProps> = (props) => {
             >
               {(software) => (
                 <div class="break-all whitespace-pre-wrap">
-                  <Show when={softwareToGitHostUrl(software)} fallback={software} keyed>
+                  <Show when={softwareToHomepageUrl(software)} fallback={software} keyed>
                     {(url) => <SafeLink class="underline" href={url} />}
                   </Show>
                 </div>
