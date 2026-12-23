@@ -26,8 +26,10 @@ const answerLimit = (limit: unknown, init?: ResponseInit) =>
   );
 
 // The limit of an account is remembered in the module.
-const load = async () => {
+const load = async ({ enabled = true } = {}) => {
   vi.resetModules();
+  const { setLocalConversionEnabled } = await import('@/fork/upload/localConversion');
+  setLocalConversionEnabled(enabled);
   return import('@/fork/upload/passThrough');
 };
 
@@ -56,6 +58,14 @@ describe('preparePassThrough', () => {
       converted,
     ]);
     expect(convertImage.mock.calls).toStrictEqual([[files[0]], [files[2]]]);
+  });
+
+  it('should neither sign nor convert while the experiment is off', async () => {
+    const { preparePassThrough } = await load({ enabled: false });
+    expect(await preparePassThrough([jpeg('a.jpg')], SERVER, PLANS)).toStrictEqual([undefined]);
+    expect(signEvent).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(convertImage).not.toHaveBeenCalled();
   });
 
   it('should ask for the limit once, with a signed request', async () => {

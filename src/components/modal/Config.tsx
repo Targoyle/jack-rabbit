@@ -22,6 +22,7 @@ import BackupSection from '@/components/modal/config/profile/BackupSection';
 import ProfileSection from '@/components/modal/config/profile/ProfileSection';
 import RelayConfig from '@/components/modal/config/relays/RelayConfig';
 import SignerSection from '@/fork/signer/SignerSection';
+import LocalConversionSetting from '@/fork/upload/LocalConversionSetting';
 import { useTranslation } from '@/i18n/useTranslation';
 
 type ConfigProps = {
@@ -55,6 +56,7 @@ const ConfigUI = (props: ConfigProps) => {
       render: () => (
         <>
           <FileServerSection />
+          <LocalConversionSetting />
         </>
       ),
     },

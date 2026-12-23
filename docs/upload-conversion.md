@@ -1,9 +1,11 @@
 # 画像を手元で変換してからアップロードする
 
 nostr.build は、受け取った画像を縮小、再圧縮し、撮影場所などのメタデータを取り除く。
-JackRabbit は、同じ変換をブラウザの中で済ませ、NIP-96 の `no_transform` を付けて送る。サーバーは、届いたファイルをそのまま保存する。
+「ローカル変換（試験機能）」は、同じ変換をブラウザの中で済ませ、NIP-96 の `no_transform` を付けて送る。サーバーは、届いたファイルをそのまま保存する。
+手元で変換できた画像では、写真の位置情報は端末の外へ出る前に消える。
 
-元の画像は nostr.build へ送られない。写真の位置情報は、端末の外へ出る前に消える。
+標準では無効で、設定の「投稿」でチェックを入れると有効になる。無効のときは、上流と同じように元のファイルを送る。
+選択は、ブラウザの localStorage の `JackRabbitLocalConversion` に保存する。設定のバックアップには入らない。
 
 ## 変換の内容
 
@@ -42,10 +44,11 @@ nostr.build の無料アカウントの変換に合わせてある（[MediaProce
 
 ## コードの場所
 
+- `src/fork/upload/localConversion.ts`、`LocalConversionSetting.tsx`：有効かどうかの保存と、設定の画面のチェック
 - `src/fork/upload/imageBytes.ts`：画像の種類の判定、PNG のメタデータの除去、Display P3 の判定
 - `src/fork/upload/convertImage.ts`：縮小と JPEG への変換
 - `src/fork/upload/passThrough.ts`：変換するかどうかの判断と、断られたときの送り直し
-- `src/utils/imageUpload.ts`：上の 2 つの呼び出しと、`no_transform` の項目
+- `src/utils/imageUpload.ts`：`passThrough.ts` の呼び出しと、`no_transform` の項目
 
 ## 確認できていないこと
 

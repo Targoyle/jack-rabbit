@@ -3,6 +3,7 @@ import { getToken } from 'nostr-tools/nip98';
 
 import { convertImage } from '@/fork/upload/convertImage';
 import { IMAGE_KIND_BYTES, readImageKind } from '@/fork/upload/imageBytes';
+import { localConversionEnabled } from '@/fork/upload/localConversion';
 import { activeSigner, localSession, signerKind } from '@/nostr/signer/signerStore';
 
 /**
@@ -52,6 +53,8 @@ export const preparePassThrough = async (
   plans: ServerConfiguration['plans'],
 ): Promise<(File | undefined)[]> => {
   const leaveToServer = files.map(() => undefined);
+  if (!localConversionEnabled()) return leaveToServer;
+
   const freeLimit = plans?.free?.max_byte_size;
   if (new URL(serverUrl).host !== SUPPORTED_HOST || freeLimit == null) return leaveToServer;
 
