@@ -10,7 +10,7 @@ import usePool from '@/nostr/usePool';
 import useRelayInfo from '@/nostr/useRelayInfo';
 import { RelayUrlRegex } from '@/utils/regex';
 
-const RelayConfig = () => {
+const RelayConfig = (props: { onClose: () => void }) => {
   const i18n = useTranslation();
   const { config, addRelay, removeRelay } = useConfig();
   const pool = usePool();
@@ -134,7 +134,11 @@ const RelayConfig = () => {
       <Show when={modalState()} keyed>
         {(state) => (
           <Show when={state.type === 'RelayInfo'}>
-            <RelayInfoModal relayUrl={state.relayUrl} onClose={() => closeModal()} />
+            <RelayInfoModal
+              relayUrl={state.relayUrl}
+              onClose={() => closeModal()}
+              onColumnAdded={() => props.onClose()}
+            />
           </Show>
         )}
       </Show>

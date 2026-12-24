@@ -48,7 +48,7 @@ const ConfigUI = (props: ConfigProps) => {
     {
       name: () => i18n.t('config.relays.relays'),
       icon: () => <ServerStack />,
-      render: () => <RelayConfig />,
+      render: () => <RelayConfig onClose={() => props.onClose()} />,
     },
     {
       name: () => i18n.t('config.posting.posting'),

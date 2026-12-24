@@ -3,6 +3,7 @@ import { type Component, Show, For, createSignal } from 'solid-js';
 import BasicModal from '@/components/modal/BasicModal';
 import UserDisplayName from '@/components/UserDisplayName';
 import SafeLink from '@/components/utils/SafeLink';
+import RelayColumnLink from '@/fork/relay/RelayColumnLink';
 import useModalState from '@/hooks/useModalState';
 import { useTranslation } from '@/i18n/useTranslation';
 import useRelayInfo from '@/nostr/useRelayInfo';
@@ -11,6 +12,7 @@ import { softwareToHomepageUrl } from '@/utils/url';
 export type RelayInfoModalProps = {
   relayUrl: string;
   onClose: () => void;
+  onColumnAdded?: () => void;
 };
 
 const buildNIPLink = (nip: number) => {
@@ -39,7 +41,7 @@ const RelayInfoModal: Component<RelayInfoModalProps> = (props) => {
           </Show>
           <div class="min-w-0 flex-1">
             <h3 class="truncate text-2xl font-bold">{relayInfo()?.name ?? props.relayUrl}</h3>
-            <div class="truncate text-sm">{props.relayUrl}</div>
+            <RelayColumnLink relayUrl={props.relayUrl} onAdded={props.onColumnAdded} />
           </div>
         </div>
         <Show when={relayInfo()?.description} keyed>
