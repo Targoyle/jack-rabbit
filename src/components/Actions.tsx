@@ -27,6 +27,7 @@ import useEmojiPicker, { type EmojiData } from '@/components/useEmojiPicker';
 import useEmojiPopup from '@/components/useEmojiPopup';
 import useContextMenu from '@/components/utils/useContextMenu';
 import useConfig from '@/core/useConfig';
+import AddReactionEmojiButton from '@/fork/emoji/AddReactionEmojiButton';
 import { useTranslation } from '@/i18n/useTranslation';
 import { reaction } from '@/nostr/event';
 import { type ReactionTypes } from '@/nostr/event/Reaction';
@@ -258,6 +259,9 @@ const ReactionsModal: Component<{ event: NostrEvent; onClose: () => void }> = (p
         <div class="h-4 max-w-8 min-w-4">
           <ReactionEmojiDisplay reactionTypes={reaction(ev).toReactionTypes()} />
         </div>
+      )}
+      renderAction={(ev) => (
+        <AddReactionEmojiButton reactionTypes={reaction(ev).toReactionTypes()} />
       )}
       onClose={props.onClose}
     />

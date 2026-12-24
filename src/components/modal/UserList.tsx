@@ -9,6 +9,7 @@ export type UserListProps<T> = {
   data: T[];
   pubkeyExtractor: (e: T) => string;
   renderInfo?: (e: T) => JSX.Element;
+  renderAction?: (e: T) => JSX.Element;
   onClose: () => void;
 };
 
@@ -28,14 +29,19 @@ const UserList = <T,>(props: UserListProps<T>): JSX.Element => {
                   <Show when={props.renderInfo} keyed>
                     {(render) => render(e)}
                   </Show>
-                  <LazyLoad fallback={<div class="h-6" />}>
-                    {() => (
-                      <ProfileListItem
-                        pubkey={pubkey()}
-                        onShowProfile={() => showProfile(pubkey())}
-                      />
-                    )}
-                  </LazyLoad>
+                  <div class="min-w-0 flex-1">
+                    <LazyLoad fallback={<div class="h-6" />}>
+                      {() => (
+                        <ProfileListItem
+                          pubkey={pubkey()}
+                          onShowProfile={() => showProfile(pubkey())}
+                        />
+                      )}
+                    </LazyLoad>
+                  </div>
+                  <Show when={props.renderAction} keyed>
+                    {(render) => render(e)}
+                  </Show>
                 </div>
               );
             }}
